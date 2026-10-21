@@ -1,0 +1,71 @@
+# quake-damage-tr
+
+**Post-earthquake building damage assessment from satellite imagery, adapted to Türkiye's building stock.**
+
+CEN 455 Graduation Project — Mehmet Alper TUĞTEKİN (220601066)
+
+## Research questions
+
+- **RQ1** – How well does a model trained on the global xBD dataset perform, zero-shot, on the 6 February 2023 Kahramanmaraş earthquake when measured with the *same* label definition?
+- **RQ2** – How much does fine-tuning with a small number of local (Türkiye) labels improve that performance?
+- **RQ3** – Which damage types are still missed after adaptation?
+
+## Data
+
+| Source | Role | Link |
+| --- | --- | --- |
+| xBD (xView2) | Training data, pre/post optical, 4 damage levels | https://xview2.org |
+| BRIGHT – Turkey-EQ-2023 | Türkiye labels + pre-event Maxar optical tiles (1,114 tiles, 135,033 buildings) | https://zenodo.org/records/14619797 |
+| Maxar Open Data – Kahramanmaras 2023 | Post-event optical imagery (CC BY-NC 4.0) | https://maxar.com/open-data/turkey-earthquake-2023 |
+
+### Common label scheme (3 classes, follows BRIGHT)
+
+| Code | Class | xBD source classes |
+| --- | --- | --- |
+| 0 | background | background |
+| 1 | intact | no-damage |
+| 2 | damaged | minor-damage + major-damage |
+| 3 | destroyed | destroyed |
+
+An ablation will also test mapping xBD *minor-damage → intact*, because BRIGHT conservatively labels ambiguous cases as intact.
+
+## Pipeline
+
+1. Download BRIGHT Turkey tiles (pre-event optical + labels, GeoTIFF).
+2. For each tile, find Maxar post-event optical scenes covering its footprint.
+3. Reproject post-event image onto the tile grid, then refine alignment (phase correlation).
+4. Drop tiles that are cloudy, post-clearance, or whose residual shift exceeds a threshold.
+5. Train a Siamese change-detection model on xBD (3-class), evaluate zero-shot on Türkiye, then fine-tune with k local tiles.
+
+## Repository layout
+
+```
+configs/      experiment settings (YAML)
+data/         raw / interim / processed  (git-ignored)
+docs/         notes, assignment material
+notebooks/    exploration
+scripts/      command-line data tools
+src/quakedmg/ library code (labels, metrics, registration)
+tests/        unit tests (pytest)
+```
+
+## Setup
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+pip install -e .
+pytest
+```
+
+## Status
+
+- [x] Repository skeleton, label mapping, metrics, registration utilities
+- [ ] Download BRIGHT Turkey subset and inspect tiles
+- [ ] Match Maxar post-event imagery to BRIGHT tiles
+- [ ] Baseline model on xBD
+- [ ] Zero-shot and fine-tuning experiments on Türkiye
+
+## License & attribution
+
+Code: MIT. Maxar imagery is CC BY-NC 4.0 (non-commercial, academic use only). BRIGHT: see its repository.

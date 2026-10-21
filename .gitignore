@@ -1,0 +1,28 @@
+# data & outputs (too large for git)
+data/raw/*
+data/interim/*
+data/processed/*
+!data/**/.gitkeep
+outputs/
+checkpoints/
+*.tif
+*.tiff
+*.pth
+*.pt
+*.ckpt
+wandb/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
