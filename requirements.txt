@@ -5,6 +5,7 @@ rasterio>=1.3
 geopandas>=0.14
 shapely>=2.0
 pystac>=1.9
+remotezip>=0.12
 pyyaml>=6.0
 tqdm>=4.66
 matplotlib>=3.8
