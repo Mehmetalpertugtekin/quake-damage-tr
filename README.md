@@ -32,7 +32,7 @@ An ablation will also test mapping xBD *minor-damage → intact*, because BRIGHT
 ## Pipeline
 
 1. Download BRIGHT Turkey tiles (pre-event optical + labels, GeoTIFF).
-2. For each tile, find Maxar post-event optical scenes covering its footprint.
+2. For each tile, find Maxar post-event optical scenes covering its footprint (index: opengeos/maxar-open-data; 1,065 post-event scenes within 10 days, same CRS as BRIGHT: EPSG:32637).
 3. Reproject post-event image onto the tile grid, then refine alignment (phase correlation).
 4. Drop tiles that are cloudy, post-clearance, or whose residual shift exceeds a threshold.
 5. Train a Siamese change-detection model on xBD (3-class), evaluate zero-shot on Türkiye, then fine-tune with k local tiles.
@@ -61,7 +61,7 @@ pytest
 ## Status
 
 - [x] Repository skeleton, label mapping, metrics, registration utilities
-- [ ] Download BRIGHT Turkey subset and inspect tiles
+- [x] Download BRIGHT Turkey subset and inspect tiles (1,114 tiles, EPSG:32637, 0.35 m; building pixels: intact 93.0%, damaged 4.1%, destroyed 2.9%)
 - [ ] Match Maxar post-event imagery to BRIGHT tiles
 - [ ] Baseline model on xBD
 - [ ] Zero-shot and fine-tuning experiments on Türkiye

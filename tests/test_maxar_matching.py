@@ -1,0 +1,73 @@
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+rasterio = pytest.importorskip("rasterio")
+from rasterio.transform import from_origin  # noqa: E402
+
+SCRIPTS = Path(__file__).parents[1] / "scripts"
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+find = _load("find_maxar_post")
+align = _load("align_post_event")
+
+
+def _box(w, s, e, n):
+    return {"type": "Polygon", "coordinates": [[[w, s], [e, s], [e, n], [w, n], [w, s]]]}
+
+
+def _item(dt, clouds, off_nadir, geom, cid):
+    return {"type": "Feature", "geometry": geom,
+            "properties": {"datetime": dt, "tile:clouds_percent": clouds, "view:off_nadir": off_nadir,
+                           "gsd": 0.3, "catalog_id": cid, "visual": f"https://x/{cid}.tif"}}
+
+
+def test_post_event_filter_and_ranking():
+    big = _box(36.0, 37.0, 37.0, 38.0)
+    features = [
+        _item("2021-02-28T08:10:22Z", 0, 5, big, "pre"),          # before event
+        _item("2023-03-11T08:00:00Z", 0, 5, big, "late"),         # after 10-day window
+        _item("2023-02-08T08:00:00Z", 0, 25, big, "steep"),
+        _item("2023-02-11T08:00:00Z", 0, 10, big, "best"),
+        _item("2023-02-07T08:00:00Z", 40, 5, big, "cloudy"),
+        _item("2023-02-09T08:00:00Z", 0, 5, _box(30, 30, 31, 31), "elsewhere"),
+    ]
+    items = find.post_event_items(features, max_days=10)
+    assert {it["catalog_id"] for it in items} == {"steep", "best", "cloudy", "elsewhere"}
+
+    tiles = [{"properties": {"tile": "t0"}, "geometry": _box(36.4, 37.4, 36.41, 37.41)},
+             {"properties": {"tile": "t1"}, "geometry": _box(10, 10, 10.01, 10.01)}]
+    rows, unmatched = find.match_tiles(tiles, items, top=3)
+    assert unmatched == 1
+    assert [r["catalog_id"] for r in rows] == ["best", "steep", "cloudy"]
+    assert rows[0]["rank"] == 0
+
+
+def _write_tif(path, img, transform):
+    with rasterio.open(path, "w", driver="GTiff", height=img.shape[1], width=img.shape[2], count=3,
+                       dtype="uint8", crs="EPSG:32637", transform=transform, nodata=0) as dst:
+        dst.write(img)
+
+
+def test_resample_onto_reads_tile_window(tmp_path):
+    rng = np.random.default_rng(0)
+    scene = (rng.random((3, 200, 200)) * 200 + 20).astype(np.uint8)
+    post_tf = from_origin(600000.0, 4200070.0, 0.35, 0.35)
+    _write_tif(tmp_path / "post.tif", scene, post_tf)
+    # pre tile = 64x64 window starting 50 px right, 40 px down, on the same grid
+    pre_tf = from_origin(600000.0 + 50 * 0.35, 4200070.0 - 40 * 0.35, 0.35, 0.35)
+    _write_tif(tmp_path / "pre.tif", scene[:, 40:104, 50:114], pre_tf)
+
+    pre_img, post_img, profile = align.resample_onto(tmp_path / "pre.tif", str(tmp_path / "post.tif"))
+    assert post_img.shape == (3, 64, 64)
+    assert profile["transform"] == pre_tf
+    assert np.abs(post_img.astype(int) - pre_img.astype(int)).mean() < 1.0

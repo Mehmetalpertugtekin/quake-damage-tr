@@ -19,21 +19,25 @@ from pathlib import Path
 import numpy as np
 import rasterio
 from rasterio.enums import Resampling
-from rasterio.warp import reproject
+from rasterio.vrt import WarpedVRT
 
 from quakedmg.registration import apply_shift, estimate_shift, valid_fraction
 
 
 def resample_onto(pre_path: Path, post_href: str) -> tuple[np.ndarray, np.ndarray, dict]:
+    """Read only the part of the post image under the pre tile, on the pre tile's pixel grid.
+
+    WarpedVRT warps on the fly, so for a remote Cloud-Optimized GeoTIFF only the internal blocks
+    that overlap the ~360 m tile are fetched, not the whole ~5 km scene.
+    """
     with rasterio.open(pre_path) as pre:
         profile = pre.profile.copy()
         pre_img = pre.read()
-        dst = np.zeros((3, pre.height, pre.width), dtype=np.uint8)
-        with rasterio.open(post_href) as post:
-            for b in range(3):
-                reproject(source=rasterio.band(post, b + 1), destination=dst[b],
-                          dst_transform=pre.transform, dst_crs=pre.crs, resampling=Resampling.bilinear)
-    return pre_img, dst, profile
+        with rasterio.open(post_href) as post, WarpedVRT(
+                post, crs=pre.crs, transform=pre.transform, width=pre.width, height=pre.height,
+                resampling=Resampling.bilinear, nodata=0) as vrt:
+            post_img = vrt.read(indexes=[1, 2, 3])
+    return pre_img, post_img, profile
 
 
 def main() -> None:
