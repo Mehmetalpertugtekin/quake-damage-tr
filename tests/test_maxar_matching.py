@@ -93,3 +93,23 @@ def test_align_tile_consumes_matcher_rows(tmp_path):
     assert log[0]["decision"].startswith("error")
     assert set().union(*log) <= set(align.LOG_FIELDS)
     assert (tmp_path / "out" / "t0_post_disaster.tif").exists()
+
+
+def test_footprint_report_detects_duplicate_origins():
+    diag = _load("diagnose_alignment")
+    rows = [{"west": "36.9", "north": "37.6", "east": "36.904"},
+            {"west": "36.9", "north": "37.6", "east": "36.904"},
+            {"west": "36.91", "north": "37.6", "east": "36.914"}]
+    rep = diag.footprint_report(rows)
+    assert rep["tiles"] == 3 and rep["distinct_origins"] == 2
+
+
+def test_windowed_phase_recovers_shift_under_brightness_change():
+    diag = _load("diagnose_alignment")
+    from scipy import ndimage
+    rng = np.random.default_rng(3)
+    base = ndimage.gaussian_filter(rng.random((256, 256)), 3)
+    pre = np.stack([base * 255] * 3)
+    post = np.stack([ndimage.shift(base, (4, -6), order=1, mode="nearest") * 120 + 60] * 3)  # darker, shifted
+    dy, dx = diag.windowed_phase_shift(pre, post)
+    assert dy == pytest.approx(-4, abs=0.5) and dx == pytest.approx(6, abs=0.5)
