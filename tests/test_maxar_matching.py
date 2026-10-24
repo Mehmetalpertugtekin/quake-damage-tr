@@ -71,3 +71,25 @@ def test_resample_onto_reads_tile_window(tmp_path):
     assert post_img.shape == (3, 64, 64)
     assert profile["transform"] == pre_tf
     assert np.abs(post_img.astype(int) - pre_img.astype(int)).mean() < 1.0
+
+
+def test_align_tile_consumes_matcher_rows(tmp_path):
+    """End-to-end contract: rows shaped exactly like find_maxar_post's CSV must work in align_tile."""
+    rng = np.random.default_rng(1)
+    from scipy import ndimage
+    base = ndimage.gaussian_filter(rng.random((200, 200)), 2)
+    scene = np.stack([(base * 200 + 20).astype(np.uint8)] * 3)
+    post_tf = from_origin(600000.0, 4200070.0, 0.35, 0.35)
+    _write_tif(tmp_path / "post.tif", scene, post_tf)
+    pre_tf = from_origin(600000.0 + 50 * 0.35, 4200070.0 - 40 * 0.35, 0.35, 0.35)
+    _write_tif(tmp_path / "pre.tif", scene[:, 40:104, 50:114], pre_tf)
+
+    bad = {k: "" for k in find.FIELDS} | {"tile": "t0", "rank": "0", "catalog_id": "A",
+                                          "href": str(tmp_path / "missing.tif")}
+    good = bad | {"rank": "1", "catalog_id": "B", "href": str(tmp_path / "post.tif")}
+    ok, log = align.align_tile("t0", tmp_path / "pre.tif", [good, bad], tmp_path / "out")
+    assert ok
+    assert [r["catalog_id"] for r in log] == ["A", "B"]           # rank order, fallback works
+    assert log[0]["decision"].startswith("error")
+    assert set().union(*log) <= set(align.LOG_FIELDS)
+    assert (tmp_path / "out" / "t0_post_disaster.tif").exists()

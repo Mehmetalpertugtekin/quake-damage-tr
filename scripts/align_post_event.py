@@ -23,6 +23,8 @@ from rasterio.vrt import WarpedVRT
 
 from quakedmg.registration import apply_shift, estimate_shift, valid_fraction
 
+LOG_FIELDS = ["tile", "catalog_id", "decision", "dy", "dx", "error"]
+
 
 def resample_onto(pre_path: Path, post_href: str) -> tuple[np.ndarray, np.ndarray, dict]:
     """Read only the part of the post image under the pre tile, on the pre tile's pixel grid.
@@ -38,6 +40,35 @@ def resample_onto(pre_path: Path, post_href: str) -> tuple[np.ndarray, np.ndarra
                 resampling=Resampling.bilinear, nodata=0) as vrt:
             post_img = vrt.read(indexes=[1, 2, 3])
     return pre_img, post_img, profile
+
+
+def align_tile(tile: str, pre_path: Path, candidates: list[dict], out_dir: Path,
+               max_shift: float = 3.0, min_valid: float = 0.9) -> tuple[bool, list[dict]]:
+    """Try candidates in rank order; write the first accepted one. Returns (accepted, log rows)."""
+    log = []
+    for cand in sorted(candidates, key=lambda r: int(r["rank"])):
+        cid = cand["catalog_id"]
+        try:
+            pre_img, post_img, profile = resample_onto(pre_path, cand["href"])
+        except Exception as exc:  # network or read failure: try next candidate
+            log.append({"tile": tile, "catalog_id": cid, "decision": f"error: {exc}"})
+            continue
+        vf = valid_fraction(post_img)
+        if vf < min_valid:
+            log.append({"tile": tile, "catalog_id": cid, "decision": f"coverage {vf:.2f}"})
+            continue
+        reg = estimate_shift(pre_img, post_img, max_shift_px=max_shift)
+        log.append({"tile": tile, "catalog_id": cid, "decision": reg.reason,
+                    "dy": round(reg.shift[0], 3), "dx": round(reg.shift[1], 3), "error": round(reg.error, 4)})
+        if not reg.accepted:
+            continue
+        aligned = np.clip(apply_shift(post_img, reg.shift), 0, 255).astype(np.uint8)
+        profile.update(count=3, dtype="uint8", nodata=0)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        with rasterio.open(out_dir / f"{tile}_post_disaster.tif", "w", **profile) as dst:
+            dst.write(aligned)
+        return True, log
+    return False, log
 
 
 def main() -> None:
@@ -57,39 +88,19 @@ def main() -> None:
     tiles = sorted(cands)[: args.limit]
 
     out_post = Path(args.out_root) / "post-event-optical"
-    out_post.mkdir(parents=True, exist_ok=True)
-    log = []
+    log, accepted = [], 0
     for tile in tiles:
         pre_path = Path(args.bright_root) / "pre-event" / f"{tile}_pre_disaster.tif"
-        status = "rejected"
-        for cand in sorted(cands[tile], key=lambda r: int(r["rank"])):
-            try:
-                pre_img, post_img, profile = resample_onto(pre_path, cand["href"])
-            except Exception as exc:  # network or read failure: try next candidate
-                log.append({"tile": tile, "item_id": cand["item_id"], "decision": f"error: {exc}"})
-                continue
-            vf = valid_fraction(post_img)
-            if vf < args.min_valid:
-                log.append({"tile": tile, "item_id": cand["item_id"], "decision": f"coverage {vf:.2f}"})
-                continue
-            reg = estimate_shift(pre_img, post_img, max_shift_px=args.max_shift)
-            log.append({"tile": tile, "item_id": cand["item_id"],
-                        "decision": reg.reason, "dy": reg.shift[0], "dx": reg.shift[1], "error": reg.error})
-            if not reg.accepted:
-                continue
-            aligned = np.clip(apply_shift(post_img, reg.shift), 0, 255).astype(np.uint8)
-            profile.update(count=3, dtype="uint8")
-            with rasterio.open(out_post / f"{tile}_post_disaster.tif", "w", **profile) as dst:
-                dst.write(aligned)
-            status = "accepted"
-            break
-        print(f"{tile}: {status}")
+        ok, rows = align_tile(tile, pre_path, cands[tile], out_post, args.max_shift, args.min_valid)
+        accepted += ok
+        log.extend(rows)
+        print(f"{tile}: {'accepted' if ok else 'rejected'} ({rows[-1]['decision'] if rows else 'no candidates'})")
 
+    Path(args.out_root).mkdir(parents=True, exist_ok=True)
     with open(Path(args.out_root) / "alignment_log.csv", "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=["tile", "item_id", "decision", "dy", "dx", "error"])
+        writer = csv.DictWriter(f, fieldnames=LOG_FIELDS)
         writer.writeheader()
         writer.writerows(log)
-    accepted = len(list(out_post.glob("*.tif")))
     print(f"{accepted}/{len(tiles)} tiles aligned; log in {args.out_root}/alignment_log.csv")
 
 
