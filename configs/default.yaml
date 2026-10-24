@@ -13,7 +13,8 @@ labels:
   xbd_minor_damage_to: damaged          # ablation: set to "intact"
 
 registration:
-  max_residual_shift_px: 3.0            # drop tile if shift after correction exceeds this
+  max_shift_px: 20.0                    # reject final shift above this (~7 m); observed ~7-9 px
+  consensus_tol_px: 3.0                 # tile shift must be within this of its scene median
   min_valid_fraction: 0.9               # drop tile if <90% of pixels covered by post image
 
 split:                                  # Türkiye split, by tile

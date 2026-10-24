@@ -87,11 +87,15 @@ def test_align_tile_consumes_matcher_rows(tmp_path):
     bad = {k: "" for k in find.FIELDS} | {"tile": "t0", "rank": "0", "catalog_id": "A",
                                           "href": str(tmp_path / "missing.tif")}
     good = bad | {"rank": "1", "catalog_id": "B", "href": str(tmp_path / "post.tif")}
-    ok, log = align.align_tile("t0", tmp_path / "pre.tif", [good, bad], tmp_path / "out")
+    ok, log = align.fetch_tile("t0", tmp_path / "pre.tif", [good, bad], tmp_path / "raw")
     assert ok
     assert [r["catalog_id"] for r in log] == ["A", "B"]           # rank order, fallback works
     assert log[0]["decision"].startswith("error")
-    assert set().union(*log) <= set(align.LOG_FIELDS)
+    assert set().union(*log) <= set(align.FETCH_LOG)
+
+    final = align.finalize(tmp_path / "raw", tmp_path / "out")
+    assert final[0]["decision"] == "accepted" and final[0]["source"] == "tile_only"
+    assert set(final[0]) <= set(align.FINAL_LOG)
     assert (tmp_path / "out" / "t0_post_disaster.tif").exists()
 
 

@@ -33,8 +33,8 @@ An ablation will also test mapping xBD *minor-damage → intact*, because BRIGHT
 
 1. Download BRIGHT Turkey tiles (pre-event optical + labels, GeoTIFF).
 2. For each tile, find Maxar post-event optical scenes covering its footprint (index: opengeos/maxar-open-data; 1,065 post-event scenes within 10 days, same CRS as BRIGHT: EPSG:32637).
-3. Reproject post-event image onto the tile grid, then refine alignment (phase correlation).
-4. Drop tiles that are cloudy, post-clearance, or whose residual shift exceeds a threshold.
+3. Resample the post-event image onto the tile grid and estimate the residual shift (Hann-windowed phase correlation; ~7-9 px observed).
+4. Make shifts consistent per post-event scene (outliers replaced by the scene median), then drop tiles whose final shift exceeds 20 px.
 5. Train a Siamese change-detection model on xBD (3-class), evaluate zero-shot on Türkiye, then fine-tune with k local tiles.
 
 ## Repository layout
