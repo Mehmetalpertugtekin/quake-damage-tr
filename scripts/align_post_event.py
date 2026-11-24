@@ -6,7 +6,8 @@ re-run with other settings:
   fetch     For each tile, read the best-ranked Maxar candidate that covers it (window only),
             resample onto the tile grid and save it *unshifted* to data/interim/post_raw/, with the
             scene id stored as a GeoTIFF tag. Re-running skips tiles already fetched.
-  finalize  For each fetched tile, find the shift that maximises the gradient NCC with the pre
+  finalize  For each fetched tile (in parallel, cached in shift_estimates.csv so an interrupted
+            run resumes), find the shift that maximises the gradient NCC with the pre
             image and how ambiguous that peak is (quakedmg.registration.ncc_shift_search).
             Reliable tiles keep their own shift ("own"); unreliable tiles take the median of
             reliable neighbours in the same scene ("neighbours"); the rest are rejected. Writes
@@ -24,6 +25,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import multiprocessing
+import os
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -80,29 +83,87 @@ def fetch_tile(tile: str, pre_path: Path, candidates: list[dict], raw_dir: Path,
     return False, log
 
 
+CACHE_FIELDS = ["tile", "catalog_id", "x", "y", "max_shift", "dy", "dx", "ncc", "ambiguity"]
+
+
+def _estimate_one(job: tuple) -> dict:
+    """Worker: shift estimate for one tile (top-level so multiprocessing can pickle it)."""
+    tile, raw_path, pre_path, max_shift = job
+    with rasterio.open(raw_path) as src:
+        post, b, cid = src.read(), src.bounds, src.tags()["catalog_id"]
+    with rasterio.open(pre_path) as src:
+        pre = src.read()
+    est = ncc_shift_search(pre, post, max_shift=max_shift)
+    return {"tile": tile, "catalog_id": cid, "x": (b.left + b.right) / 2, "y": (b.bottom + b.top) / 2,
+            "max_shift": max_shift, "dy": est.shift[0], "dx": est.shift[1], "ncc": est.ncc,
+            "ambiguity": est.ambiguity}
+
+
+def estimate_shifts(raw_dir: Path, pre_dir: Path, cache_path: Path, max_shift: int = 30,
+                    workers: int = 1) -> dict[str, dict]:
+    """Shift estimate per fetched tile, cached in a CSV so an interrupted run resumes.
+
+    Only the raw measurements are cached (shift, NCC, ambiguity); reliability is decided later,
+    so the thresholds can be changed without recomputing.
+    """
+    done = {}
+    if cache_path.exists():
+        with open(cache_path) as f:
+            for r in csv.DictReader(f):
+                if int(r["max_shift"]) == max_shift:
+                    done[r["tile"]] = r
+    jobs = [(p.name.replace("_post_raw.tif", ""), p,
+             pre_dir / (p.name.replace("_post_raw.tif", "") + "_pre_disaster.tif"), max_shift)
+            for p in sorted(raw_dir.glob("*_post_raw.tif"))]
+    todo = [j for j in jobs if j[0] not in done]
+    print(f"shift estimates: {len(jobs) - len(todo)} cached, {len(todo)} to compute "
+          f"with {workers} worker(s)", flush=True)
+    if todo:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        new_file = not cache_path.exists()
+        with open(cache_path, "a", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=CACHE_FIELDS)
+            if new_file:
+                writer.writeheader()
+            if workers > 1:
+                with multiprocessing.Pool(workers) as pool:
+                    results = pool.imap_unordered(_estimate_one, todo, chunksize=2)
+                    for i, row in enumerate(results, 1):
+                        writer.writerow(row)
+                        f.flush()
+                        done[row["tile"]] = row
+                        if i % 25 == 0 or i == len(todo):
+                            print(f"  estimated {i}/{len(todo)}", flush=True)
+            else:
+                for i, job in enumerate(todo, 1):
+                    row = _estimate_one(job)
+                    writer.writerow(row)
+                    f.flush()
+                    done[row["tile"]] = row
+    return {t: done[t] for t, *_ in jobs}
+
+
 def finalize(raw_dir: Path, pre_dir: Path, out_dir: Path, radius_m: float = 600.0,
-             min_neighbours: int = 2, **search_kw) -> list[dict]:
-    tiles, cache = {}, {}
-    for path in sorted(raw_dir.glob("*_post_raw.tif")):
-        tile = path.name.replace("_post_raw.tif", "")
-        with rasterio.open(path) as src:
-            post, b, cid = src.read(), src.bounds, src.tags()["catalog_id"]
-        with rasterio.open(pre_dir / f"{tile}_pre_disaster.tif") as src:
-            pre = src.read()
-        est = ncc_shift_search(pre, post, **search_kw)
-        tiles[tile] = {"scene": cid, "x": (b.left + b.right) / 2, "y": (b.bottom + b.top) / 2,
-                       "dy": est.shift[0], "dx": est.shift[1], "reliable": est.reliable}
-        cache[tile] = est
+             min_neighbours: int = 2, max_shift: int = 30, max_ambiguity: float = 0.03,
+             min_ncc: float = 0.2, workers: int = 1, cache_path: Path | None = None) -> list[dict]:
+    cache_path = cache_path or out_dir.parent / "shift_estimates.csv"
+    est = estimate_shifts(raw_dir, pre_dir, cache_path, max_shift, workers)
+    tiles = {}
+    for tile, r in est.items():
+        ncc, amb = float(r["ncc"]), float(r["ambiguity"])
+        tiles[tile] = {"scene": r["catalog_id"], "x": float(r["x"]), "y": float(r["y"]),
+                       "dy": float(r["dy"]), "dx": float(r["dx"]), "ncc": ncc, "ambiguity": amb,
+                       "reliable": amb <= max_ambiguity and ncc >= min_ncc}
     final = neighbour_consensus(tiles, radius_m=radius_m, min_neighbours=min_neighbours)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     log = []
-    for tile, (dy, dx, source) in final.items():
-        est = cache[tile]
-        row = {"tile": tile, "catalog_id": tiles[tile]["scene"],
-               "est_dy": round(est.shift[0], 2), "est_dx": round(est.shift[1], 2),
-               "ncc": round(est.ncc, 3), "ambiguity": round(est.ambiguity, 4),
-               "reliable": est.reliable, "dy": round(dy, 2), "dx": round(dx, 2), "source": source}
+    for i, (tile, (dy, dx, source)) in enumerate(final.items(), 1):
+        t = tiles[tile]
+        row = {"tile": tile, "catalog_id": t["scene"], "est_dy": round(t["dy"], 2),
+               "est_dx": round(t["dx"], 2), "ncc": round(t["ncc"], 3),
+               "ambiguity": round(t["ambiguity"], 4), "reliable": t["reliable"],
+               "dy": round(dy, 2), "dx": round(dx, 2), "source": source}
         if source == "rejected":
             row["decision"] = "rejected: unreliable, too few reliable neighbours"
         else:
@@ -111,9 +172,11 @@ def finalize(raw_dir: Path, pre_dir: Path, out_dir: Path, radius_m: float = 600.
             aligned = np.clip(apply_shift(img, (dy, dx)), 0, 255).astype(np.uint8)
             with rasterio.open(out_dir / f"{tile}_post_disaster.tif", "w", **profile) as dst:
                 dst.write(aligned)
-                dst.update_tags(catalog_id=tiles[tile]["scene"], dy=dy, dx=dx, source=source)
+                dst.update_tags(catalog_id=t["scene"], dy=dy, dx=dx, source=source)
             row["decision"] = "accepted"
         log.append(row)
+        if i % 100 == 0 or i == len(final):
+            print(f"  written {i}/{len(final)}", flush=True)
     return log
 
 
@@ -138,6 +201,8 @@ def main() -> None:
     ap.add_argument("--min-ncc", type=float, default=0.2)
     ap.add_argument("--radius", type=float, default=600.0, help="m; neighbour search radius")
     ap.add_argument("--limit", type=int, default=None, help="fetch only the first N tiles")
+    ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1),
+                    help="parallel processes for shift estimation")
     args = ap.parse_args()
     raw_dir, out_root = Path(args.raw_root), Path(args.out_root)
     pre_dir = Path(args.bright_root) / "pre-event"
@@ -165,7 +230,7 @@ def main() -> None:
     if args.stage in ("finalize", "all"):
         log = finalize(raw_dir, pre_dir, out_root / "post-event-optical", radius_m=args.radius,
                        max_shift=args.max_shift, max_ambiguity=args.max_ambiguity,
-                       min_ncc=args.min_ncc)
+                       min_ncc=args.min_ncc, workers=args.workers)
         _write_csv(out_root / "alignment_log.csv", log, FINAL_LOG)
         print(f"finalize: {dict(Counter(r['source'] for r in log))} "
               f"(use only 'own' tiles for testing)")

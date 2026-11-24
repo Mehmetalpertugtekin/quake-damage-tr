@@ -121,3 +121,25 @@ def test_windowed_phase_recovers_shift_under_brightness_change():
     post = np.stack([ndimage.shift(base, (4, -6), order=1, mode="nearest") * 120 + 60] * 3)  # darker, shifted
     dy, dx = diag.windowed_phase_shift(pre, post)
     assert dy == pytest.approx(-4, abs=0.5) and dx == pytest.approx(6, abs=0.5)
+
+
+def test_finalize_resumes_from_cache(tmp_path, monkeypatch):
+    """Second run must reuse shift_estimates.csv instead of recomputing."""
+    rng = np.random.default_rng(4)
+    from scipy import ndimage
+    img = np.stack([(ndimage.gaussian_filter(rng.random((200, 200)), 2) * 200 + 20).astype(np.uint8)] * 3)
+    tf = from_origin(600000.0, 4200070.0, 0.35, 0.35)
+    (tmp_path / "pre").mkdir(); (tmp_path / "raw").mkdir()
+    _write_tif(tmp_path / "pre" / "t0_pre_disaster.tif", img, tf)
+    with rasterio.open(tmp_path / "raw" / "t0_post_raw.tif", "w", driver="GTiff", height=200, width=200,
+                       count=3, dtype="uint8", crs="EPSG:32637", transform=tf, nodata=0) as dst:
+        dst.write(img)
+        dst.update_tags(catalog_id="S")
+    first = align.finalize(tmp_path / "raw", tmp_path / "pre", tmp_path / "out" / "opt", max_shift=10)
+    assert (tmp_path / "out" / "shift_estimates.csv").exists()
+
+    def boom(job):
+        raise AssertionError("should have used the cache")
+    monkeypatch.setattr(align, "_estimate_one", boom)
+    second = align.finalize(tmp_path / "raw", tmp_path / "pre", tmp_path / "out" / "opt", max_shift=10)
+    assert first[0]["dy"] == second[0]["dy"] and second[0]["source"] == "own"
