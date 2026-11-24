@@ -1,13 +1,18 @@
 """Optical-to-optical alignment between a BRIGHT pre-event tile and a Maxar post-event image.
 
-Both images are first resampled onto the same georeferenced grid (see scripts/align_post_event.py).
-The residual shift (a few metres between two Maxar acquisitions; ~7-9 px observed on the first
-Kahramanmaras tiles) is estimated per tile with Hann-windowed phase correlation, which is robust to
-the brightness and season differences between a pre-event and a post-event image.
+Both images are first resampled onto the same georeferenced grid (scripts/align_post_event.py).
+The residual shift between the two acquisitions is a few metres and, at the steep off-nadir angles
+of most Kahramanmaras scenes (median 34 deg), it varies smoothly from tile to tile with terrain.
 
-A single tile can still lock onto a wrong peak (e.g. fields with little texture). Tiles cut from the
-same post-event scene share the same geolocation error, so `scene_consensus` replaces a tile's
-estimate by its scene median when the two disagree.
+Per tile, `ncc_shift_search` finds the integer shift that maximises the normalised cross-correlation
+(NCC) of the two gradient-magnitude images (coarse search at half resolution, then refined at full
+resolution with a sub-pixel parabola fit). Gradients are used instead of raw intensities because
+brightness, snow and season differ between a pre-event and a post-event image.
+
+The search also reports how *ambiguous* the peak is: the fraction of tested shifts whose score is
+within `delta` of the best one. Low-texture tiles (fields, bare hills) have a flat score surface, so
+their own estimate is unreliable; `neighbour_consensus` replaces such tiles by the median shift of
+reliable tiles nearby in the same scene.
 """
 
 from __future__ import annotations
@@ -17,79 +22,117 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy import ndimage
-from skimage.registration import phase_cross_correlation
 
 
 @dataclass
-class RegistrationResult:
+class ShiftEstimate:
     shift: tuple[float, float]   # (dy, dx) in pixels to apply to the post image
-    error: float                 # error reported by phase correlation (lower is better)
-    accepted: bool
-    reason: str
+    ncc: float                   # gradient NCC at the best shift (higher is better)
+    ambiguity: float             # share of searched shifts within `delta` of the best score
+    reliable: bool
 
 
 def _to_gray(img: np.ndarray) -> np.ndarray:
     img = np.asarray(img, dtype=np.float32)
-    if img.ndim == 3:  # (H, W, C) or (C, H, W)
-        img = img.mean(axis=0) if img.shape[0] <= 4 else img.mean(axis=-1)
+    if img.ndim == 3:  # (C, H, W) or (H, W, C)
+        img = img[:3].mean(axis=0) if img.shape[0] <= 4 else img[..., :3].mean(axis=-1)
     return img
 
 
-def estimate_shift(pre: np.ndarray, post: np.ndarray, upsample: int = 10,
-                   max_shift_px: float = 20.0) -> RegistrationResult:
-    """Estimate the (dy, dx) that aligns `post` onto `pre` (Hann-windowed phase correlation)."""
-    a, b = _to_gray(pre), _to_gray(post)
-    if a.shape != b.shape:
-        return RegistrationResult((0.0, 0.0), 1.0, False, "shape mismatch")
-    if a.std() == 0 or b.std() == 0:
-        return RegistrationResult((0.0, 0.0), 1.0, False, "empty or constant image")
-    win = np.outer(np.hanning(a.shape[0]), np.hanning(a.shape[1])).astype(np.float32)
-    a = (a - a.mean()) * win
-    b = (b - b.mean()) * win
-    shift, error, _ = phase_cross_correlation(a, b, upsample_factor=upsample, normalization="phase")
-    dy, dx = float(shift[0]), float(shift[1])
-    magnitude = float(np.hypot(dy, dx))
-    if magnitude > max_shift_px:
-        return RegistrationResult((dy, dx), float(error), False, f"shift {magnitude:.2f}px > {max_shift_px}px")
-    return RegistrationResult((dy, dx), float(error), True, "ok")
+def gradient_magnitude(img: np.ndarray, sigma: float = 1.0) -> np.ndarray:
+    g = ndimage.gaussian_filter(_to_gray(img), sigma)
+    return np.hypot(ndimage.sobel(g, 0), ndimage.sobel(g, 1))
 
 
-def scene_consensus(estimates: dict[str, tuple[str, float, float]], tol_px: float = 3.0,
-                    min_tiles: int = 3) -> dict[str, tuple[float, float, str]]:
-    """Make per-tile shifts consistent within each post-event scene.
+def _ncc_at(a: np.ndarray, b: np.ndarray, valid_b: np.ndarray, dy: int, dx: int, m: int) -> float:
+    """NCC between a[y, x] and b[y - dy, x - dx] over the inner region (margin m >= max shift)."""
+    h, w = a.shape
+    aa = a[m:h - m, m:w - m]
+    bb = b[m - dy:h - m - dy, m - dx:w - m - dx]
+    v = valid_b[m - dy:h - m - dy, m - dx:w - m - dx]
+    if v.sum() < 0.5 * v.size:
+        return -1.0
+    aa, bb = aa[v], bb[v]
+    aa = aa - aa.mean()
+    bb = bb - bb.mean()
+    denom = np.sqrt((aa * aa).sum() * (bb * bb).sum())
+    return float((aa * bb).sum() / denom) if denom > 0 else -1.0
 
-    estimates: tile -> (scene_id, dy, dx)
-    returns:   tile -> (dy, dx, source) where source is "tile" (own estimate kept),
-               "scene_median" (own estimate disagreed with its scene) or "tile_only"
-               (scene has fewer than min_tiles tiles, so no consensus is possible).
+
+def _parabola(fm: float, f0: float, fp: float) -> float:
+    d = fm - 2 * f0 + fp
+    return 0.0 if d >= 0 else float(np.clip(0.5 * (fm - fp) / d, -0.5, 0.5))
+
+
+def ncc_shift_search(pre: np.ndarray, post: np.ndarray, max_shift: int = 30, delta: float = 0.02,
+                     max_ambiguity: float = 0.03, min_ncc: float = 0.2) -> ShiftEstimate:
+    """Find the shift that best aligns `post` onto `pre` and say how trustworthy it is."""
+    a = gradient_magnitude(pre)
+    valid = _to_gray(post) > 0
+    b = gradient_magnitude(post) * valid
+
+    # coarse search at half resolution
+    a2, b2, v2 = a[::2, ::2], b[::2, ::2], valid[::2, ::2]
+    r = max_shift // 2
+    scores = np.full((2 * r + 1, 2 * r + 1), -1.0)
+    for i, dy in enumerate(range(-r, r + 1)):
+        for j, dx in enumerate(range(-r, r + 1)):
+            scores[i, j] = _ncc_at(a2, b2, v2, dy, dx, r + 1)
+    best = scores.max()
+    ambiguity = float((scores >= best - delta).mean())
+    ci, cj = np.unravel_index(int(scores.argmax()), scores.shape)
+    cy, cx = 2 * (ci - r), 2 * (cj - r)
+
+    # refine at full resolution around the coarse peak
+    m = max_shift + 3
+    fine = {(dy, dx): _ncc_at(a, b, valid, dy, dx, m)
+            for dy in range(cy - 2, cy + 3) for dx in range(cx - 2, cx + 3)}
+    (by, bx), f0 = max(fine.items(), key=lambda kv: kv[1])
+    get = lambda dy, dx: fine.get((dy, dx), _ncc_at(a, b, valid, dy, dx, m))
+    sy = by + _parabola(get(by - 1, bx), f0, get(by + 1, bx))
+    sx = bx + _parabola(get(by, bx - 1), f0, get(by, bx + 1))
+    reliable = ambiguity <= max_ambiguity and f0 >= min_ncc
+    return ShiftEstimate((float(sy), float(sx)), float(f0), ambiguity, bool(reliable))
+
+
+def neighbour_consensus(tiles: dict[str, dict], radius_m: float = 1000.0,
+                        min_neighbours: int = 2) -> dict[str, tuple[float, float, str]]:
+    """Final shift per tile.
+
+    tiles: tile -> {"scene", "x", "y" (tile centre, metres), "dy", "dx", "reliable"}
+    returns tile -> (dy, dx, source):
+        "own"        reliable tile keeps its estimate
+        "neighbours" unreliable tile gets the median of >= min_neighbours reliable tiles of the same
+                     scene within radius_m
+        "rejected"   unreliable tile without enough reliable neighbours (shift is NaN)
     """
     by_scene = defaultdict(list)
-    for tile, (scene, dy, dx) in estimates.items():
-        by_scene[scene].append((dy, dx))
-    medians = {s: tuple(np.median(np.array(v), axis=0)) for s, v in by_scene.items() if len(v) >= min_tiles}
-
+    for name, t in tiles.items():
+        if t["reliable"]:
+            by_scene[t["scene"]].append(t)
     out = {}
-    for tile, (scene, dy, dx) in estimates.items():
-        if scene not in medians:
-            out[tile] = (dy, dx, "tile_only")
+    for name, t in tiles.items():
+        if t["reliable"]:
+            out[name] = (t["dy"], t["dx"], "own")
             continue
-        my, mx = medians[scene]
-        if np.hypot(dy - my, dx - mx) <= tol_px:
-            out[tile] = (dy, dx, "tile")
+        near = [n for n in by_scene[t["scene"]]
+                if np.hypot(n["x"] - t["x"], n["y"] - t["y"]) <= radius_m]
+        if len(near) >= min_neighbours:
+            out[name] = (float(np.median([n["dy"] for n in near])),
+                         float(np.median([n["dx"] for n in near])), "neighbours")
         else:
-            out[tile] = (float(my), float(mx), "scene_median")
+            out[name] = (float("nan"), float("nan"), "rejected")
     return out
 
 
 def apply_shift(img: np.ndarray, shift: tuple[float, float]) -> np.ndarray:
-    """Shift an image (H, W) or (C, H, W) by (dy, dx) with bilinear interpolation."""
+    """Shift an image (H, W) or (C, H, W) by (dy, dx) with bilinear interpolation (0 outside)."""
     img = np.asarray(img, dtype=np.float32)
     if img.ndim == 2:
-        return ndimage.shift(img, shift, order=1, mode="nearest")
-    return np.stack([ndimage.shift(ch, shift, order=1, mode="nearest") for ch in img])
+        return ndimage.shift(img, shift, order=1, mode="constant", cval=0)
+    return np.stack([ndimage.shift(ch, shift, order=1, mode="constant", cval=0) for ch in img])
 
 
 def valid_fraction(img: np.ndarray, nodata: float = 0) -> float:
     """Fraction of pixels that contain data (used to reject partially covered tiles)."""
-    g = _to_gray(img)
-    return float(np.mean(g != nodata))
+    return float(np.mean(_to_gray(img) != nodata))

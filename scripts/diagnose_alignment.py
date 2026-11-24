@@ -23,6 +23,8 @@ import numpy as np
 from PIL import Image
 from skimage.registration import phase_cross_correlation
 
+from quakedmg.registration import ncc_shift_search
+
 ALIGN = Path(__file__).with_name("align_post_event.py")
 
 
@@ -90,7 +92,7 @@ def main() -> None:
         blend = ((a.astype(np.uint16) + b) // 2).astype(np.uint8)
         panel = np.concatenate([a, b, blend], axis=1)
         Image.fromarray(panel).resize((panel.shape[1] // 2, panel.shape[0] // 2)).save(out / f"{tile}.png")
-        cur = align.estimate_shift(pre, post, max_shift_px=1e9)
+        cur = ncc_shift_search(pre, post)
         dy, dx = windowed_phase_shift(pre, post)
         print(f"{tile}: post {best[tile]['datetime'][:10]} off-nadir {best[tile]['off_nadir']} | "
               f"current ({cur.shift[0]:.1f}, {cur.shift[1]:.1f}) | windowed phase ({dy:.1f}, {dx:.1f}) px")

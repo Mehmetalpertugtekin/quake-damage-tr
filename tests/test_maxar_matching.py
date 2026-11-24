@@ -73,29 +73,33 @@ def test_resample_onto_reads_tile_window(tmp_path):
     assert np.abs(post_img.astype(int) - pre_img.astype(int)).mean() < 1.0
 
 
-def test_align_tile_consumes_matcher_rows(tmp_path):
-    """End-to-end contract: rows shaped exactly like find_maxar_post's CSV must work in align_tile."""
+def test_fetch_and_finalize_consume_matcher_rows(tmp_path):
+    """End-to-end contract: rows shaped exactly like find_maxar_post's CSV must work."""
     rng = np.random.default_rng(1)
     from scipy import ndimage
-    base = ndimage.gaussian_filter(rng.random((200, 200)), 2)
+    base = ndimage.gaussian_filter(rng.random((300, 300)), 2)
     scene = np.stack([(base * 200 + 20).astype(np.uint8)] * 3)
     post_tf = from_origin(600000.0, 4200070.0, 0.35, 0.35)
     _write_tif(tmp_path / "post.tif", scene, post_tf)
-    pre_tf = from_origin(600000.0 + 50 * 0.35, 4200070.0 - 40 * 0.35, 0.35, 0.35)
-    _write_tif(tmp_path / "pre.tif", scene[:, 40:104, 50:114], pre_tf)
+    pre_tf = from_origin(600000.0 + 60 * 0.35, 4200070.0 - 50 * 0.35, 0.35, 0.35)
+    (tmp_path / "pre").mkdir()
+    pre_path = tmp_path / "pre" / "t0_pre_disaster.tif"
+    _write_tif(pre_path, scene[:, 50:210, 60:220], pre_tf)
 
     bad = {k: "" for k in find.FIELDS} | {"tile": "t0", "rank": "0", "catalog_id": "A",
                                           "href": str(tmp_path / "missing.tif")}
     good = bad | {"rank": "1", "catalog_id": "B", "href": str(tmp_path / "post.tif")}
-    ok, log = align.fetch_tile("t0", tmp_path / "pre.tif", [good, bad], tmp_path / "raw")
+    ok, log = align.fetch_tile("t0", pre_path, [good, bad], tmp_path / "raw")
     assert ok
     assert [r["catalog_id"] for r in log] == ["A", "B"]           # rank order, fallback works
     assert log[0]["decision"].startswith("error")
     assert set().union(*log) <= set(align.FETCH_LOG)
 
-    final = align.finalize(tmp_path / "raw", tmp_path / "out")
-    assert final[0]["decision"] == "accepted" and final[0]["source"] == "tile_only"
-    assert set(final[0]) <= set(align.FINAL_LOG)
+    final = align.finalize(tmp_path / "raw", tmp_path / "pre", tmp_path / "out", max_shift=10)
+    row = final[0]
+    assert row["decision"] == "accepted" and row["source"] == "own"
+    assert abs(row["dy"]) < 0.5 and abs(row["dx"]) < 0.5        # same grid: no shift needed
+    assert set(row) <= set(align.FINAL_LOG)
     assert (tmp_path / "out" / "t0_post_disaster.tif").exists()
 
 

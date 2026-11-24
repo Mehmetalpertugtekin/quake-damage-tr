@@ -2,64 +2,65 @@ import numpy as np
 import pytest
 from scipy import ndimage
 
-from quakedmg.registration import apply_shift, estimate_shift, valid_fraction
+from quakedmg.registration import (apply_shift, ncc_shift_search, neighbour_consensus,
+                                   valid_fraction)
 
 
-def _scene(seed=0, size=128):
+def _scene(seed=0, size=256):
+    """Textured synthetic tile: smooth noise + a few sharp 'buildings' and a 'road'."""
     rng = np.random.default_rng(seed)
-    img = ndimage.gaussian_filter(rng.random((size, size)), 2) * 255
-    img[40:70, 30:60] += 80   # a "building"
+    img = ndimage.gaussian_filter(rng.random((size, size)), 2) * 160 + 40
+    for y, x in rng.integers(20, size - 40, size=(12, 2)):
+        img[y:y + 14, x:x + 18] += 60
+    img[:, size // 3:size // 3 + 4] += 50
     return img.astype(np.float32)
 
 
-def test_recovers_known_shift():
+def test_recovers_integer_shift_under_brightness_change():
     pre = _scene()
-    post = ndimage.shift(pre, (1.5, -2.0), order=1, mode="nearest")
-    reg = estimate_shift(pre, post)
-    assert reg.accepted
-    assert reg.shift[0] == pytest.approx(-1.5, abs=0.2)
-    assert reg.shift[1] == pytest.approx(2.0, abs=0.2)
-    aligned = apply_shift(post, reg.shift)
-    inner = (slice(5, -5), slice(5, -5))
-    assert np.abs(aligned[inner] - pre[inner]).mean() < np.abs(post[inner] - pre[inner]).mean()
+    post = ndimage.shift(pre, (4, -6), order=1, mode="nearest") * 0.5 + 30   # darker, shifted
+    est = ncc_shift_search(pre, post, max_shift=12)
+    assert est.reliable
+    assert est.shift == pytest.approx((-4, 6), abs=0.3)
 
 
-def test_rejects_large_shift():
-    pre = _scene()
-    post = ndimage.shift(pre, (8, 0), order=1, mode="nearest")
-    reg = estimate_shift(pre, post, max_shift_px=3)
-    assert not reg.accepted and "shift" in reg.reason
+def test_recovers_subpixel_shift():
+    pre = _scene(1)
+    post = ndimage.shift(pre, (2.5, -1.5), order=3, mode="nearest")
+    est = ncc_shift_search(pre, post, max_shift=12)
+    assert est.shift == pytest.approx((-2.5, 1.5), abs=0.35)
 
 
-def test_rejects_blank_post():
-    reg = estimate_shift(_scene(), np.zeros((128, 128)))
-    assert not reg.accepted
+def test_textureless_tile_is_unreliable():
+    rng = np.random.default_rng(2)
+    flat = ndimage.gaussian_filter(rng.random((256, 256)), 25) * 30 + 100   # bare, smooth field
+    est = ncc_shift_search(flat, flat.copy(), max_shift=12)
+    assert not est.reliable
 
 
-def test_multiband_and_valid_fraction():
-    pre = np.stack([_scene()] * 3)
-    post = pre.copy()
-    post[:, :, :32] = 0
+def test_neighbour_consensus_own_neighbours_rejected():
+    t = lambda scene, x, y, dy, dx, ok: {"scene": scene, "x": x, "y": y, "dy": dy, "dx": dx, "reliable": ok}
+    tiles = {
+        "a": t("S", 0, 0, 1.0, 7.0, True),
+        "b": t("S", 360, 0, 3.0, 8.0, True),
+        "c": t("S", 0, 360, 5.0, 9.0, True),
+        "far": t("S", 5000, 0, 20.0, 14.0, True),       # reliable but outside the radius
+        "other": t("U", 100, 100, 50.0, 50.0, True),    # other scene: never used as a neighbour
+        "u1": t("S", 180, 180, 99.0, 99.0, False),      # unreliable, 3 reliable neighbours nearby
+        "u2": t("S", 9000, 9000, 99.0, 99.0, False),    # unreliable, isolated
+    }
+    out = neighbour_consensus(tiles, radius_m=600, min_neighbours=2)
+    assert out["a"] == (1.0, 7.0, "own")
+    assert out["far"][2] == "own"
+    assert out["u1"] == (3.0, 8.0, "neighbours")        # median of a, b, c
+    assert out["u2"][2] == "rejected" and np.isnan(out["u2"][0])
+
+
+def test_apply_shift_and_valid_fraction():
+    img = np.zeros((3, 40, 40), np.float32)
+    img[:, 10:20, 10:20] = 100
+    moved = apply_shift(img, (5, -3))
+    assert moved[0, 15:25, 7:17].mean() == pytest.approx(100)
+    post = np.ones((3, 40, 40))
+    post[:, :, :10] = 0
     assert valid_fraction(post) == pytest.approx(0.75)
-    assert estimate_shift(pre, pre).accepted
-
-
-def test_scene_consensus_replaces_outlier_with_scene_median():
-    from quakedmg.registration import scene_consensus
-    est = {"t0": ("S", 4.1, 8.2), "t1": ("S", 0.5, 6.8), "t2": ("S", 0.9, 7.0),
-           "t3": ("S", 0.5, 7.1), "t4": ("S", 215.9, -28.2),   # values from the first real run
-           "u0": ("U", 30.0, 0.0)}                              # lone scene: no consensus possible
-    out = scene_consensus(est, tol_px=3.0)
-    assert out["t1"] == (0.5, 6.8, "tile")
-    assert out["t4"][2] == "scene_median"
-    assert out["t4"][:2] == pytest.approx((0.9, 7.0))   # median dy, median dx
-    assert out["t0"][2] == "scene_median"        # 3.4 px from the median: just outside tolerance
-    assert out["u0"] == (30.0, 0.0, "tile_only")
-
-
-def test_windowed_phase_is_robust_to_brightness_change():
-    pre = _scene(5, 256)
-    post = ndimage.shift(pre, (4, -6), order=1, mode="nearest") * 0.5 + 40   # darker post image
-    reg = estimate_shift(pre, post)
-    assert reg.accepted
-    assert reg.shift == pytest.approx((-4, 6), abs=0.5)

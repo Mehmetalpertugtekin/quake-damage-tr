@@ -13,8 +13,10 @@ labels:
   xbd_minor_damage_to: damaged          # ablation: set to "intact"
 
 registration:
-  max_shift_px: 20.0                    # reject final shift above this (~7 m); observed ~7-9 px
-  consensus_tol_px: 3.0                 # tile shift must be within this of its scene median
+  max_shift_px: 30                      # NCC search range (observed shifts ~0-20 px)
+  max_ambiguity: 0.03                   # reliable if <=3% of tested shifts score within 0.02 of the best
+  min_ncc: 0.2                          # ... and the best gradient NCC is at least this
+  neighbour_radius_m: 600               # unreliable tiles: median of reliable neighbours (adjacent tiles)
   min_valid_fraction: 0.9               # drop tile if <90% of pixels covered by post image
 
 split:                                  # Türkiye split, by tile

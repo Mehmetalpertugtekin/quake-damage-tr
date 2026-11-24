@@ -33,8 +33,8 @@ An ablation will also test mapping xBD *minor-damage → intact*, because BRIGHT
 
 1. Download BRIGHT Turkey tiles (pre-event optical + labels, GeoTIFF).
 2. For each tile, find Maxar post-event optical scenes covering its footprint (index: opengeos/maxar-open-data; 1,065 post-event scenes within 10 days, same CRS as BRIGHT: EPSG:32637).
-3. Resample the post-event image onto the tile grid and estimate the residual shift (Hann-windowed phase correlation; ~7-9 px observed).
-4. Make shifts consistent per post-event scene (outliers replaced by the scene median), then drop tiles whose final shift exceeds 20 px.
+3. Resample the post-event image onto the tile grid; per tile, find the shift that maximises the NCC of gradient images and how ambiguous that peak is.
+4. Reliable tiles keep their own shift; low-texture tiles take the median of reliable neighbours within 600 m ("neighbours", training only) or are rejected. Most scenes are steep (median off-nadir 34 deg), and the shift can change by ~13 px within 360 m, so only "own" tiles are used for testing.
 5. Train a Siamese change-detection model on xBD (3-class), evaluate zero-shot on Türkiye, then fine-tune with k local tiles.
 
 ## Repository layout
@@ -62,7 +62,8 @@ pytest
 
 - [x] Repository skeleton, label mapping, metrics, registration utilities
 - [x] Download BRIGHT Turkey subset and inspect tiles (1,114 tiles, EPSG:32637, 0.35 m; building pixels: intact 93.0%, damaged 4.1%, destroyed 2.9%)
-- [ ] Match Maxar post-event imagery to BRIGHT tiles
+- [x] Match Maxar post-event imagery to BRIGHT tiles (1,114/1,114 tiles have a candidate)
+- [ ] Align all tiles (method validated on 20 tiles: 15 own, 1 neighbours, 4 rejected at the sample edge)
 - [ ] Baseline model on xBD
 - [ ] Zero-shot and fine-tuning experiments on Türkiye
 
