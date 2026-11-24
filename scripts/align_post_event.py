@@ -9,12 +9,12 @@ re-run with other settings:
   finalize  For each fetched tile (in parallel, cached in shift_estimates.csv so an interrupted
             run resumes), find the shift that maximises the gradient NCC with the pre
             image and how ambiguous that peak is (quakedmg.registration.ncc_shift_search).
-            Reliable tiles keep their own shift ("own"); unreliable tiles take the median of
-            reliable neighbours in the same scene ("neighbours"); the rest are rejected. Writes
+            Reliability = a sharp peak (low ambiguity), not a high NCC. Reliable tiles keep their
+            own shift ("own"); unreliable tiles take the median of reliable neighbours of the same
+            scene within 600 m ("neighbours") or 1200 m ("neighbours_far"); the rest are rejected. Writes
             data/processed/turkey_optical/post-event-optical/<tile>_post_disaster.tif and
-            alignment_log.csv. Use only "own" tiles for the test split: on the steep off-nadir
-            Kahramanmaras scenes the shift can change by ~13 px within 360 m, so a neighbour
-            median is a best guess, not a measurement.
+            alignment_log.csv. Requiring a high NCC would reject 85% of dense urban tiles and
+            bias the data towards rural, undamaged areas (destroyed share 1.7% vs 2.9%).
 
 Usage:
     python scripts/align_post_event.py --limit 20        # both stages on 20 tiles
@@ -143,9 +143,9 @@ def estimate_shifts(raw_dir: Path, pre_dir: Path, cache_path: Path, max_shift: i
     return {t: done[t] for t, *_ in jobs}
 
 
-def finalize(raw_dir: Path, pre_dir: Path, out_dir: Path, radius_m: float = 600.0,
+def finalize(raw_dir: Path, pre_dir: Path, out_dir: Path, radii_m: tuple = (600.0, 1200.0),
              min_neighbours: int = 2, max_shift: int = 30, max_ambiguity: float = 0.03,
-             min_ncc: float = 0.2, workers: int = 1, cache_path: Path | None = None) -> list[dict]:
+             min_ncc: float = 0.05, workers: int = 1, cache_path: Path | None = None) -> list[dict]:
     cache_path = cache_path or out_dir.parent / "shift_estimates.csv"
     est = estimate_shifts(raw_dir, pre_dir, cache_path, max_shift, workers)
     tiles = {}
@@ -154,7 +154,7 @@ def finalize(raw_dir: Path, pre_dir: Path, out_dir: Path, radius_m: float = 600.
         tiles[tile] = {"scene": r["catalog_id"], "x": float(r["x"]), "y": float(r["y"]),
                        "dy": float(r["dy"]), "dx": float(r["dx"]), "ncc": ncc, "ambiguity": amb,
                        "reliable": amb <= max_ambiguity and ncc >= min_ncc}
-    final = neighbour_consensus(tiles, radius_m=radius_m, min_neighbours=min_neighbours)
+    final = neighbour_consensus(tiles, radii_m=radii_m, min_neighbours=min_neighbours)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     log = []
@@ -198,8 +198,9 @@ def main() -> None:
     ap.add_argument("--min-valid", type=float, default=0.9)
     ap.add_argument("--max-shift", type=int, default=30, help="px; search range")
     ap.add_argument("--max-ambiguity", type=float, default=0.03)
-    ap.add_argument("--min-ncc", type=float, default=0.2)
-    ap.add_argument("--radius", type=float, default=600.0, help="m; neighbour search radius")
+    ap.add_argument("--min-ncc", type=float, default=0.05)
+    ap.add_argument("--radii", type=float, nargs="+", default=[600.0, 1200.0],
+                    help="m; neighbour search radii, tried in order")
     ap.add_argument("--limit", type=int, default=None, help="fetch only the first N tiles")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1),
                     help="parallel processes for shift estimation")
@@ -228,12 +229,12 @@ def main() -> None:
         print(f"fetch: {fetched}/{len(tiles)} tiles have a post-event image")
 
     if args.stage in ("finalize", "all"):
-        log = finalize(raw_dir, pre_dir, out_root / "post-event-optical", radius_m=args.radius,
+        log = finalize(raw_dir, pre_dir, out_root / "post-event-optical", radii_m=tuple(args.radii),
                        max_shift=args.max_shift, max_ambiguity=args.max_ambiguity,
                        min_ncc=args.min_ncc, workers=args.workers)
         _write_csv(out_root / "alignment_log.csv", log, FINAL_LOG)
         print(f"finalize: {dict(Counter(r['source'] for r in log))} "
-              f"(use only 'own' tiles for testing)")
+              f"(report test results per source as a robustness check)")
         print(f"log: {out_root / 'alignment_log.csv'}")
 
 

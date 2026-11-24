@@ -47,12 +47,14 @@ def test_neighbour_consensus_own_neighbours_rejected():
         "far": t("S", 5000, 0, 20.0, 14.0, True),       # reliable but outside the radius
         "other": t("U", 100, 100, 50.0, 50.0, True),    # other scene: never used as a neighbour
         "u1": t("S", 180, 180, 99.0, 99.0, False),      # unreliable, 3 reliable neighbours nearby
+        "u3": t("S", 0, 1000, 99.0, 99.0, False),       # unreliable, a and c within 1200 m only
         "u2": t("S", 9000, 9000, 99.0, 99.0, False),    # unreliable, isolated
     }
-    out = neighbour_consensus(tiles, radius_m=600, min_neighbours=2)
+    out = neighbour_consensus(tiles, radii_m=(600, 1200), min_neighbours=2)
     assert out["a"] == (1.0, 7.0, "own")
     assert out["far"][2] == "own"
     assert out["u1"] == (3.0, 8.0, "neighbours")        # median of a, b, c
+    assert out["u3"][2] == "neighbours_far"
     assert out["u2"][2] == "rejected" and np.isnan(out["u2"][0])
 
 
