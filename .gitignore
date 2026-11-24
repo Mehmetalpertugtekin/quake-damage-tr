@@ -2,6 +2,7 @@
 data/raw/*
 data/interim/*
 data/processed/*
+data/kaggle/
 !data/**/.gitkeep
 outputs/
 checkpoints/
