@@ -3,6 +3,7 @@ data/raw/*
 data/interim/*
 data/processed/*
 data/kaggle/
+results/**/turkey_buildings.csv
 !data/**/.gitkeep
 outputs/
 checkpoints/
