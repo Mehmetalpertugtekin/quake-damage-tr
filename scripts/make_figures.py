@@ -1,0 +1,150 @@
+"""Report figures from the saved result files (no GPU, no images needed).
+
+Writes PNGs (200 dpi) to results/figures/. Every number in a figure comes from a CSV/JSON in results/.
+Usage: python scripts/make_figures.py
+"""
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+
+R = Path("results"); D1 = R / "d1_siamese_r34"; FIG = R / "figures"
+BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"          # validated categorical slots 1-3
+INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
+plt.rcParams.update({"font.size": 9, "axes.edgecolor": INK2, "axes.labelcolor": INK, "xtick.color": INK2,
+                     "ytick.color": INK2, "text.color": INK, "axes.spines.top": False, "axes.spines.right": False,
+                     "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.6, "axes.axisbelow": True,
+                     "legend.frameon": False, "figure.dpi": 200, "savefig.bbox": "tight"})
+
+
+def rows(p): return list(csv.DictReader(open(p)))
+def bar_labels(ax, bars, fmt="{:.2f}"):
+    for b in bars:
+        ax.annotate(fmt.format(b.get_height()), (b.get_x() + b.get_width() / 2, b.get_height()),
+                    xytext=(0, 2), textcoords="offset points", ha="center", va="bottom", fontsize=7.5, color=INK)
+
+
+def fig_xbd_vs_turkey():
+    x = rows(D1 / "test_xbd.csv")[0]; t = [r for r in rows(D1 / "test_turkey.csv") if r["value"] == "test"][0]
+    names = ["Localisation F1", "Damage F1", "xView2 score"]
+    a = [float(x["f1_loc"]), float(x["f1_dmg"]), float(x["xview2"])]
+    b = [float(t["px_f1_loc"]), float(t["px_f1_dmg"]), float(t["px_xview2"])]
+    fig, ax = plt.subplots(figsize=(4.6, 2.6)); i = np.arange(3); w = 0.36
+    bar_labels(ax, ax.bar(i - w / 2 - 0.01, a, w, color=BLUE, label=f"xBD test ({x['n']} image pairs)"))
+    bar_labels(ax, ax.bar(i + w / 2 + 0.01, b, w, color=ORANGE, label=f"Türkiye 2023 test ({t['tiles']} tiles)"))
+    ax.set_xticks(i, names); ax.set_ylim(0, 1); ax.set_ylabel("score (pixel level)")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2, fontsize=7.5); ax.set_title("D1 vs D2: same model, unseen region", loc="left", fontsize=9.5)
+    ax.grid(axis="x", visible=False); fig.savefig(FIG / "fig1_xbd_vs_turkey.png"); plt.close(fig)
+
+
+def fig_confusion():
+    b = [r for r in rows(D1 / "turkey_buildings.csv") if r["split"] == "test"]
+    cm = np.zeros((3, 3), int)
+    for r in b: cm[int(r["gt"]), int(r["pred"])] += 1
+    norm = cm / cm.sum(1, keepdims=True)
+    fig, ax = plt.subplots(figsize=(3.4, 2.9)); ax.grid(False)
+    ax.imshow(norm, cmap="Blues", vmin=0, vmax=1)
+    lab = ["intact", "damaged", "destroyed"]
+    for i in range(3):
+        for j in range(3):
+            ax.text(j, i, f"{norm[i, j]:.0%}\n({cm[i, j]:,})", ha="center", va="center", fontsize=7.5,
+                    color="white" if norm[i, j] > 0.55 else INK)
+    ax.set_xticks(range(3), lab); ax.set_yticks(range(3), lab)
+    ax.set_xlabel("predicted"); ax.set_ylabel("reference (BRIGHT)")
+    ax.set_title(f"D2 building-level confusion, Türkiye test (n={cm.sum():,})", loc="left", fontsize=9)
+    for s in ax.spines.values(): s.set_visible(False)
+    fig.savefig(FIG / "fig2_confusion_turkey.png"); plt.close(fig)
+
+
+def fig_scenes():
+    sc = [r for r in rows(R / "scene_conditions" / "scenes.csv") if int(r["intact"]) >= 200]
+    fig, ax = plt.subplots(figsize=(4.8, 3.0))
+    for split, marker in (("test", "s"), ("pool", "o")):
+        for snowy in (False, True):
+            s = [r for r in sc if r["split"] == split and (float(r["mean_snow"]) >= 0.10) == snowy]
+            if not s: continue
+            ax.scatter([float(r["off_nadir"]) for r in s], [float(r["false_alarm_rate"]) * 100 for r in s],
+                       s=[12 + int(r["intact"]) / 120 for r in s], marker=marker, color=ORANGE if snowy else BLUE,
+                       edgecolor="white", linewidth=1.2, zorder=3,
+                       label=f"{split} half, {'snow ≥10%' if snowy else 'little snow'}")
+    ax.set_xlabel("off-nadir angle of the post-event scene (°)"); ax.set_ylabel("false-alarm rate (%)\nintact → destroyed")
+    ax.set_xlim(0, 50); ax.set_ylim(0, 100)
+    leg = ax.legend(fontsize=7, loc="upper left")
+    for h in leg.legend_handles: h.set_sizes([30])
+    ax.set_title("False alarms per Maxar scene (marker area ∝ intact buildings)", loc="left", fontsize=9)
+    fig.savefig(FIG / "fig3_false_alarms_per_scene.png"); plt.close(fig)
+
+
+def model_bins():
+    info = {r["tile"]: float(r["off_nadir"]) for r in rows("data/kaggle/quake-damage-tr-turkey/tiles.csv")}
+    b = [r for r in rows(D1 / "turkey_buildings.csv") if r["split"] == "test"]
+    gt = np.array([int(r["gt"]) for r in b]); pr = np.array([int(r["pred"]) for r in b]); on = np.array([info[r["tile"]] for r in b])
+    out = {}
+    for name, m in (("<25", on < 25), ("25-35", (on >= 25) & (on <= 35)), (">35", on > 35)):
+        out[name] = ((pr[m & (gt == 0)] == 2).mean(), int((m & (gt == 0)).sum()))
+    return out, (pr[gt == 2] == 2).mean(), (pr[gt == 0] == 2).mean()
+
+
+def fig_baseline():
+    rb = json.load(open(R / "rule_baseline" / "results.json"))
+    mb, m_rec, m_fa = model_bins()
+    series = [("Siamese U-Net (D1, zero-shot)", BLUE, [mb[k][0] for k in ("<25", "25-35", ">35")], m_rec),
+              ("rule: image difference", ORANGE, [rb["diff"][f"fa_rate_{k}"] for k in ("<25", "25-35", ">35")], rb["diff"]["recall_destroyed"]),
+              ("rule: edge-structure change", AQUA, [rb["struct"][f"fa_rate_{k}"] for k in ("<25", "25-35", ">35")], rb["struct"]["recall_destroyed"])]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.2, 2.7), gridspec_kw=dict(width_ratios=[1, 2.2]))
+    for j, (name, c, _, rec) in enumerate(series):
+        bar_labels(a1, a1.bar(j, rec, 0.7, color=c))
+    a1.set_xticks([]); a1.set_ylim(0, 1); a1.set_ylabel("recall"); a1.grid(axis="x", visible=False)
+    a1.set_title("Destroyed buildings found", loc="left", fontsize=9)
+    i = np.arange(3); w = 0.26
+    for j, (name, c, fa, _) in enumerate(series):
+        bar_labels(a2, a2.bar(i + (j - 1) * (w + 0.02), np.array(fa), w, color=c, label=name), "{:.0%}")
+    a2.set_xticks(i, [f"<25° ({mb['<25'][1]:,})", f"25–35° ({mb['25-35'][1]:,})", f">35° ({mb['>35'][1]:,})"])
+    a2.set_ylim(0, 1); a2.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0)); a2.grid(axis="x", visible=False)
+    a2.set_xlabel("off-nadir angle (intact buildings in test half)")
+    a2.set_title("False-alarm rate (intact → destroyed)", loc="left", fontsize=9)
+    a2.legend(fontsize=7, loc="upper left")
+    fig.savefig(FIG / "fig4_baseline_comparison.png"); plt.close(fig)
+
+
+def fig_gate():
+    c = rows(R / "scene_conditions" / "gate_curve.csv")
+    fig, ax = plt.subplots(figsize=(4.6, 2.9))
+    for S, col, name in (("1.0", BLUE, "angle limit only"), ("0.05", ORANGE, "angle limit + snow < 5%")):
+        s = [r for r in c if r["S"] == S]
+        x = [float(r["coverage"]) * 100 for r in s]; y = [float(r["false_alarm_rate"]) * 100 for r in s]
+        ax.plot(x, y, color=col, lw=2, marker="o", ms=4, label=name)
+    for r in c:
+        if r["S"] == "1.0" and r["T"] in ("28.3", "34.1"):
+            ax.annotate(f"≤{float(r['T']):.0f}°", (float(r["coverage"]) * 100, float(r["false_alarm_rate"]) * 100),
+                        xytext=(4, -10), textcoords="offset points", fontsize=7, color=INK2)
+    ax.set_xlabel("test buildings that receive an automatic verdict (%)"); ax.set_ylabel("false-alarm rate (%)")
+    ax.set_xlim(0, 102); ax.set_ylim(0, 45); ax.legend(fontsize=7, loc="lower right")
+    ax.set_title("Post-hoc trade-off: refuse oblique / snowy tiles (test half)", loc="left", fontsize=9)
+    fig.savefig(FIG / "fig5_reliability_tradeoff.png"); plt.close(fig)
+
+
+def fig_training():
+    h = rows(D1 / "history.csv"); e = [int(r["epoch"]) + 1 for r in h]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(6.4, 2.3))
+    a1.plot(e, [float(r["loss"]) for r in h], color=BLUE, lw=2); a1.set_title("training loss (CE + Lovász)", loc="left", fontsize=9)
+    a2.plot(e, [float(r["xview2"]) for r in h], color=BLUE, lw=2); a2.set_title("validation xView2 score (200 xBD tiles)", loc="left", fontsize=9)
+    best = int(np.argmax([float(r["xview2"]) for r in h]))
+    a2.scatter([e[best]], [float(h[best]["xview2"])], s=40, color=BLUE, edgecolor="white", zorder=3)
+    a2.annotate(f"best: epoch {e[best]}, {float(h[best]['xview2']):.3f}", (e[best], float(h[best]["xview2"])),
+                xytext=(-95, -45), textcoords="offset points", fontsize=7.5,
+                arrowprops=dict(arrowstyle="-", color=INK2, lw=0.6))
+    for a in (a1, a2): a.set_xlabel("epoch")
+    fig.savefig(FIG / "fig6_training_d1.png"); plt.close(fig)
+
+
+if __name__ == "__main__":
+    FIG.mkdir(parents=True, exist_ok=True)
+    for f in (fig_xbd_vs_turkey, fig_confusion, fig_scenes, fig_baseline, fig_gate, fig_training):
+        f(); print("ok", f.__name__)
