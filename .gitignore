@@ -29,3 +29,5 @@ Thumbs.db
 .vscode/
 .idea/
 results/**/building_features.csv
+models/
+demo/cache/

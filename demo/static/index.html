@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kahramanmaraş damage map</title>
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="title">
+    <h1>Kahramanmaraş earthquake, 6 February 2023</h1>
+    <p>Building damage from satellite images: before (BRIGHT) and after (Maxar), Siamese U-Net</p>
+  </div>
+  <div class="filters" role="group" aria-label="Which tiles to show">
+    <button type="button" class="seg" data-filter="all" aria-pressed="true">All tiles</button>
+    <button type="button" class="seg" data-filter="test" aria-pressed="false">Test half only</button>
+    <label class="find">Tile <input id="find" type="number" min="0" max="1200" inputmode="numeric" placeholder="e.g. 671"></label>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="mapwrap" aria-label="Map of tiles">
+    <div id="map"></div>
+    <div class="legend" aria-label="Map legend">
+      <p class="legend-title">Post-event image angle</p>
+      <p><span class="sw sw-clear"></span>below 28°, near vertical</p>
+      <p><span class="sw sw-mixed"></span>28–35°</p>
+      <p><span class="sw sw-oblique"></span>above 35°, oblique</p>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel" aria-live="polite">
+    <div id="intro">
+      <h2>Pick a tile on the map</h2>
+      <p id="intro-stats" class="lead"></p>
+      <p>Each square is a 1024 × 1024 px tile (about 360 m across). Click one to compare the images,
+        run the model on it and check the result against the reference labels.</p>
+      <h3>Worth a look</h3>
+      <div id="suggestions" class="suggestions"></div>
+      <h3>How far to trust the model</h3>
+      <div id="bands"></div>
+    </div>
+
+    <div id="tile" hidden>
+      <div class="tile-head">
+        <h2 id="t-title"></h2>
+        <p id="t-sub" class="sub"></p>
+      </div>
+      <div id="notice" class="notice"></div>
+
+      <div class="viewer" id="viewer">
+        <img id="img-pre" alt="Before the earthquake">
+        <div class="after" id="after"><img id="img-post" alt="After the earthquake"></div>
+        <img id="img-overlay" class="overlay" alt="" hidden>
+        <div class="divider" id="divider" aria-hidden="true"><span></span></div>
+        <span class="tag tag-l">Before</span>
+        <span class="tag tag-r" id="tag-after">After</span>
+        <input id="split" class="split" type="range" min="0" max="100" value="50" aria-label="Move the divider between before and after">
+      </div>
+
+      <div class="controls">
+        <div class="layers" role="radiogroup" aria-label="Overlay">
+          <label><input type="radio" name="layer" value="none" checked> No overlay</label>
+          <label><input type="radio" name="layer" value="buildings"> Model, per building</label>
+          <label><input type="radio" name="layer" value="pixels"> Model, per pixel</label>
+          <label><input type="radio" name="layer" value="reference"> Reference</label>
+        </div>
+        <label class="opacity">Overlay opacity <input id="opacity" type="range" min="10" max="100" value="70"></label>
+        <p class="key"><span class="k k1"></span>intact <span class="k k2"></span>damaged <span class="k k3"></span>destroyed</p>
+      </div>
+
+      <div class="run">
+        <label>Model <select id="model"></select></label>
+        <button type="button" id="run" class="primary">Run model</button>
+        <span id="status" class="status"></span>
+      </div>
+
+      <div id="result" class="result" hidden>
+        <p id="r-summary" class="r-summary"></p>
+        <table>
+          <caption>Buildings in this tile</caption>
+          <thead><tr><th scope="col"></th><th scope="col">Reference</th><th scope="col">Model</th></tr></thead>
+          <tbody id="r-rows"></tbody>
+        </table>
+        <details>
+          <summary>Confusion matrix</summary>
+          <table class="cm"><thead><tr><th scope="col">reference ↓ / model →</th><th scope="col">intact</th><th scope="col">damaged</th><th scope="col">destroyed</th></tr></thead>
+            <tbody id="r-cm"></tbody></table>
+        </details>
+      </div>
+      <p class="foot" id="foot"></p>
+    </div>
+  </aside>
+</main>
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
