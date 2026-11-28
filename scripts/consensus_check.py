@@ -28,7 +28,7 @@ by_scene = defaultdict(list)
 for r in rel:
     by_scene[r["catalog_id"]].append(r)
 
-err, too_few = defaultdict(list), 0
+err, too_few, by_radius = defaultdict(list), 0, defaultdict(list)
 for r in rel:
     me = np.array([float(r["dy"]), float(r["dx"])])
     others = [o for o in by_scene[r["catalog_id"]] if o["tile"] != r["tile"]]
@@ -40,6 +40,7 @@ for r in rel:
         near = [o for o in others if np.hypot(float(o["x"]) - x, float(o["y"]) - y) <= radius]
         if len(near) >= 2:
             pred["neighbours"] = np.median([[float(o["dy"]), float(o["dx"])] for o in near], 0)
+            by_radius["within 600 m" if radius == 600.0 else "only within 1,200 m"].append(float(np.hypot(*(pred["neighbours"] - me))))
             break
     if "neighbours" not in pred:
         too_few += 1
@@ -62,4 +63,8 @@ rng = np.random.default_rng(0)
 boot = [rng.choice(d, len(d)).mean() for _ in range(5000)]
 out["scene_minus_neighbours_mean"] = dict(mean=float(d.mean()), ci95=[float(np.percentile(boot, 2.5)), float(np.percentile(boot, 97.5))])
 print(f"  scene median error - neighbours error: mean {d.mean():+.2f} px, 95% CI [{np.percentile(boot, 2.5):+.2f}, {np.percentile(boot, 97.5):+.2f}]")
+for k, v in by_radius.items():
+    v = np.array(v)
+    out[f"neighbours, {k}"] = dict(n=len(v), median=float(np.median(v)), mean=float(v.mean()), over_8px=float((v > 8).mean()))
+    print(f"  neighbours, {k:20s} n={len(v):4d}  median {np.median(v):4.1f}  mean {v.mean():4.1f}  > 8 px {np.mean(v > 8):4.0%}")
 json.dump(out, open("results/consensus_check.json", "w"), indent=1)

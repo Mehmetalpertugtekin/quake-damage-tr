@@ -2,7 +2,8 @@
 
 Free clicking (scripts/control_points.py) proved too hard: the operator had to find a usable ground
 feature AND its match. Here the ground features are fixed in advance in the pre-event tile
-(results/control_points/targets.csv: wall corners, road-junction corners, corners of sports pitches,
+(results/control_points/targets.csv; a target found afterwards not to be on the ground is marked in
+its `excluded` column with the reason and left out of the summary: wall corners, road-junction corners, corners of sports pitches,
 the end of a footpath at a roundabout; chosen on the ground, away from roofs, in tiles without snow).
 For each target the tool shows the pre zoom with the target marked and the RAW post zoom (no shift
 applied; a blue ring marks the same position without any shift). The operator clicks the same feature
@@ -154,7 +155,10 @@ def report() -> None:
     log = {r["tile"]: r for r in csv.DictReader(open(LOG))}
     scene = scene_shifts()
     ans = read_answers()
-    ok = [r for r in ans if r["status"] == "ok"]
+    excluded = {(t["tile"], t["point"]): t.get("excluded", "") for t in targets() if t.get("excluded", "")}
+    for (t, p), why in excluded.items():
+        print(f"excluded {t[-4:]}-{p}: {why}")
+    ok = [r for r in ans if r["status"] == "ok" and (r["tile"], r["point"]) not in excluded]
     methods = ("none", "scene median", "own only", "ours")
     rows, errs = [], defaultdict(list)
     for r in ok:
@@ -173,12 +177,13 @@ def report() -> None:
         raise SystemExit("no kept points yet")
     with open(OUT / "fixed_per_point.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
-    print(f"{len(ok)} points kept, {len(ans) - len(ok)} not found\n")
+    print(f"{len(ok)} points used, {len(excluded)} excluded by the ground-only rule, "
+          f"{sum(r['status'] != 'ok' for r in ans)} not found\n")
     print(f"{'tile':6s} {'pt':2s} {'source':15s} {'angle':>5s} {'true (dy, dx)':>15s} " + " ".join(f"{m:>12s}" for m in methods))
     for r in rows:
         print(f"{r['tile'][-4:]:6s} {r['point']:2s} {r['source']:15s} {r['off_nadir']:5.1f} ({r['true_dy']:6.1f},{r['true_dx']:6.1f}) "
               + " ".join(f"{r['err_' + m.replace(' ', '_')]:12.1f}" for m in methods))
-    summary = dict(kept=len(ok), not_found=len(ans) - len(ok))
+    summary = dict(kept=len(ok), excluded=len(excluded), not_found=sum(r["status"] != "ok" for r in ans))
     for g in ("all", "own", "neighbour-filled"):
         if not errs[("ours", g)]:
             continue
