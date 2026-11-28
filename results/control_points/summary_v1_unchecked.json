@@ -1,0 +1,130 @@
+{
+ "all/none": {
+  "tiles": 29,
+  "median": 65.37583651472461,
+  "mean": 61.14246538290696,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 112.2213388799118
+ },
+ "all/scene median": {
+  "tiles": 29,
+  "median": 71.50260205055476,
+  "mean": 63.79694220946823,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 117.88205970375647
+ },
+ "all/own only": {
+  "tiles": 29,
+  "median": 70.3286357040999,
+  "mean": 64.91728664052386,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 112.47037387685701
+ },
+ "all/ours": {
+  "tiles": 29,
+  "median": 69.80272290534229,
+  "mean": 64.11733397142706,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 124.0047773273272
+ },
+ "own/none": {
+  "tiles": 12,
+  "median": 54.980009641875895,
+  "mean": 54.20084129833601,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 109.20665936654228
+ },
+ "own/scene median": {
+  "tiles": 12,
+  "median": 59.16311361007903,
+  "mean": 54.54069692886997,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 105.86153987638758
+ },
+ "own/own only": {
+  "tiles": 12,
+  "median": 56.88101722221216,
+  "mean": 54.441282326376346,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 107.59382533398465
+ },
+ "own/ours": {
+  "tiles": 12,
+  "median": 56.88101722221216,
+  "mean": 54.441282326376346,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 107.59382533398465
+ },
+ "neighbours/none": {
+  "tiles": 9,
+  "median": 80.35370433278106,
+  "mean": 69.37446604779042,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 99.142714306196
+ },
+ "neighbours/scene median": {
+  "tiles": 9,
+  "median": 73.3916102153373,
+  "mean": 73.01173570820292,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 108.37258555557305
+ },
+ "neighbours/own only": {
+  "tiles": 9,
+  "median": 72.13625579415665,
+  "mean": 75.37274858075129,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 112.47037387685701
+ },
+ "neighbours/ours": {
+  "tiles": 9,
+  "median": 71.44002589585197,
+  "mean": 73.07482444514562,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 96.32023515336742
+ },
+ "neighbours_far/none": {
+  "tiles": 8,
+  "median": 69.60569011920568,
+  "mean": 62.29390076176951,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 112.2213388799118
+ },
+ "neighbours_far/scene median": {
+  "tiles": 8,
+  "median": 77.58494963796718,
+  "mean": 67.31466744428906,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 117.88205970375647
+ },
+ "neighbours_far/own only": {
+  "tiles": 8,
+  "median": 79.73400210806943,
+  "mean": 68.86889842898924,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 111.7825393341912
+ },
+ "neighbours_far/ours": {
+  "tiles": 8,
+  "median": 76.60973501242535,
+  "mean": 68.55423465606978,
+  "within_4px": 0.0,
+  "within_8px": 0.0,
+  "max": 124.0047773273272
+ }
+}
