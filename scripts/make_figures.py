@@ -144,7 +144,32 @@ def fig_training():
     fig.savefig(FIG / "fig6_training_d1.png"); plt.close(fig)
 
 
+def fig_alignment():
+    b = json.load(open(R / "alignment_ablation" / "bootstrap.json"))["all tiles"]["conditions"]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.2, 2.8), gridspec_kw=dict(width_ratios=[1, 1.25]))
+    names = [("none", "no alignment"), ("scene_median", "one shift\nper scene"), ("ours", "ours\n(per tile)")]
+    for i, (k, lab) in enumerate(names):
+        v = b[k]; c = BLUE if k == "ours" else "#9aa5b1"
+        a1.bar(i, v["fa"] * 100, 0.6, color=c)
+        a1.errorbar(i, v["fa"] * 100, yerr=[[100 * (v["fa"] - v["fa_ci"][0])], [100 * (v["fa_ci"][1] - v["fa"])]],
+                    color=INK, capsize=3, lw=1)
+        a1.annotate(f"{v['fa']:.1%}", (i, v["fa_ci"][1] * 100), xytext=(0, 3), textcoords="offset points",
+                    ha="center", fontsize=7.5)
+    a1.set_xticks(range(3), [l for _, l in names]); a1.set_ylim(0, 50); a1.set_ylabel("false-alarm rate (%)")
+    a1.grid(axis="x", visible=False); a1.set_title("Alignment method", loc="left", fontsize=9)
+    xs = [0, 4, 8, 16]; ks = ["ours", "ours+4px", "ours+8px", "ours+16px"]
+    y = [b[k]["fa"] * 100 for k in ks]; lo = [b[k]["fa_ci"][0] * 100 for k in ks]; hi = [b[k]["fa_ci"][1] * 100 for k in ks]
+    a2.fill_between(xs, lo, hi, color=BLUE, alpha=0.15, lw=0)
+    a2.plot(xs, y, color=BLUE, lw=2, marker="o", ms=4)
+    a2.axhline(b["none"]["fa"] * 100, color=INK2, lw=1, ls="--")
+    a2.annotate("no alignment", (0.3, b["none"]["fa"] * 100), xytext=(0, 3), textcoords="offset points", fontsize=7.5, color=INK2)
+    a2.set_xticks(xs); a2.set_xlabel("extra shift added to our alignment (px)")
+    a2.set_ylim(30, 46); a2.set_ylabel("false-alarm rate (%)")
+    a2.set_title("Sensitivity to residual misalignment", loc="left", fontsize=9)
+    fig.savefig(FIG / "fig7_alignment_ablation.png"); plt.close(fig)
+
+
 if __name__ == "__main__":
     FIG.mkdir(parents=True, exist_ok=True)
-    for f in (fig_xbd_vs_turkey, fig_confusion, fig_scenes, fig_baseline, fig_gate, fig_training):
+    for f in (fig_xbd_vs_turkey, fig_confusion, fig_scenes, fig_baseline, fig_gate, fig_training, fig_alignment):
         f(); print("ok", f.__name__)
