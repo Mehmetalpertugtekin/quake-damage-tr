@@ -11,8 +11,11 @@ one set of clicks scores every method at once:
     own only      the tile's own NCC estimate, also where it was judged unreliable
     ours          the final shift (own estimate or neighbour consensus)
 
-The raw post crop is centred on the clicked pre location, never on any estimated shift, so the clicks
-are not steered towards our method.
+The raw post crop is centred on the clicked pre location, never on any estimated shift, and the only
+helper marks the same position without any shift, so the clicks are not steered towards our method.
+After the second click a check view shows the pre crop and the post crop moved by the clicked shift in
+alternating squares; the operator keeps the point only if edges continue across the squares. A first
+round without this check (results/control_points/points.csv) gave inconsistent clicks and is not used.
 
     python scripts/control_points.py collect      # opens a page in the browser; resumes where you stopped
     python scripts/control_points.py report       # errors per method -> results/control_points/summary.json
@@ -37,9 +40,10 @@ DATA = ROOT / "data" / "kaggle" / "quake-damage-tr-turkey"
 RAW = ROOT / "data" / "interim" / "post_raw"
 LOG = ROOT / "data" / "processed" / "turkey_optical" / "alignment_log.csv"
 OUT = ROOT / "results" / "control_points"
-POINTS = OUT / "points.csv"
+POINTS = OUT / "points_v2.csv"            # v1 (points.csv) had no check view and is not used
 FIELDS = ["tile", "point", "pre_x", "pre_y", "post_x", "post_y"]
-N_TILES, PER_TILE, SEED, CROP, ZOOM = 30, 3, 0, 160, 3
+N_TILES, PER_TILE, SEED, CROP, ZOOM = 30, 3, 0, 128, 2.5
+D = int(CROP * ZOOM)                            # zoom panel size in screen pixels
 
 
 def sample_tiles() -> list[dict]:
@@ -84,52 +88,74 @@ def read_points() -> list[dict]:
 # ------------------------------------------------------------------ collect
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Control points</title>
 <style>
-body{font:15px system-ui,sans-serif;margin:16px;color:#1c2833;background:#f2f4f5}
-h1{font-size:19px;margin:0 0 4px} p{margin:4px 0;max-width:80ch} .row{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px}
+body{font:14px system-ui,sans-serif;margin:12px;color:#1c2833;background:#f2f4f5}
+h1{font-size:19px;margin:0 0 4px} p{margin:4px 0;max-width:90ch} .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
 .box{background:#fff;border:1px solid #d3dae0;border-radius:6px;padding:8px}
-.box h2{font-size:14px;margin:0 0 6px} canvas{display:block;cursor:crosshair;image-rendering:pixelated}
+.box h2{font-size:14px;margin:0 0 6px} canvas{display:block;cursor:crosshair}
 button{font:inherit;padding:6px 14px;border-radius:6px;border:1px solid #d3dae0;background:#fff;cursor:pointer}
-button.primary{background:#1f5fad;color:#fff;border:0} #status{font-weight:600}
+button.primary{background:#1f5fad;color:#fff;border:0} button:disabled{opacity:.4;cursor:default}
+#status{font-weight:600} #hint{color:#8a6516}
 </style></head><body>
 <h1>Ground control points</h1>
-<p>1. Click a clear <b>ground</b> feature on the overview (road marking, crossing, kerb or wall corner at ground level; not a roof).
-2. Click it precisely in the <b>before</b> zoom. 3. Click the same feature in the <b>after</b> zoom. Three points per tile, spread over the tile.
-Skip a tile when no ground feature is visible in both images.</p>
-<p id="status"></p>
+<p>1. Click a clear <b>ground</b> feature on the overview (road marking, crossing, kerb corner; not a roof, shadow, car or tree).
+2. Click it precisely in the <b>before</b> zoom. 3. Find the same feature in the <b>after</b> zoom (the blue ring marks the same position without any shift) and click it.
+4. Check the result: in the check view, edges must run on unbroken across the squares. <b>Keep</b> if they do, <b>Redo</b> if not.</p>
+<p id="status"></p><p id="hint"></p>
 <div class="row">
- <div class="box"><h2>Before, overview (click to zoom)</h2><canvas id="ov" width="480" height="480"></canvas></div>
- <div class="box"><h2>Before, zoom</h2><canvas id="zpre" width="480" height="480"></canvas></div>
- <div class="box"><h2>After (raw, unshifted), zoom</h2><canvas id="zpost" width="480" height="480"></canvas></div>
+ <div class="box"><h2>Before, overview</h2><canvas id="ov" width="240" height="240"></canvas></div>
+ <div class="box"><h2>Before, zoom</h2><canvas id="zpre" width="%D%" height="%D%"></canvas></div>
+ <div class="box"><h2>After (raw, unshifted), zoom</h2><canvas id="zpost" width="%D%" height="%D%"></canvas></div>
+ <div class="box"><h2>Check (your two clicks)</h2><canvas id="chk" width="%D%" height="%D%" style="cursor:default"></canvas>
+  <div class="row"><button class="primary" id="keep" disabled>Keep point</button><button id="redo" disabled>Redo point</button></div></div>
 </div>
-<div class="row"><button id="undo">Undo last point</button><button id="skip">Skip tile</button><button class="primary" id="next">Next tile</button></div>
+<div class="row"><button id="undo">Undo last kept point</button><button id="skip">Skip tile</button><button id="next">Next tile</button></div>
 <script>
-const CROP=%CROP%, ZOOM=%ZOOM%, PER=%PER%;
-let tiles=[], i=0, center=null, prePt=null, counts={};
-const ov=document.getElementById('ov'), zpre=document.getElementById('zpre'), zpost=document.getElementById('zpost');
+const CROP=%CROP%, ZOOM=%ZOOM%, PER=%PER%, D=%D%;
+let tiles=[], i=0, center=null, prePt=null, postPt=null, counts={}, prev={}, imPre=null, imPost=null;
+const $=(id)=>document.getElementById(id);
+const ov=$('ov'), zpre=$('zpre'), zpost=$('zpost'), chk=$('chk');
 const img=(src)=>new Promise(r=>{const m=new Image(); m.onload=()=>r(m); m.src=src;});
-async function load(){ const s=await (await fetch('/api/state')).json(); tiles=s.tiles; counts=s.counts;
+async function load(){ const s=await (await fetch('/api/state')).json(); tiles=s.tiles; counts=s.counts; prev=s.shifts;
   i=tiles.findIndex(t=>!(t.tile in counts) || (counts[t.tile]<PER && counts[t.tile]>=0)); if(i<0){i=tiles.length;} show(); }
-async function show(){ center=null; prePt=null; [zpre,zpost].forEach(c=>c.getContext('2d').clearRect(0,0,480,480));
-  if(i>=tiles.length){document.getElementById('status').textContent='All tiles done. Run: python scripts/control_points.py report'; return;}
-  const t=tiles[i], n=counts[t.tile]||0;
-  document.getElementById('status').textContent=`Tile ${i+1} of ${tiles.length} (${t.tile.split('_')[1]*1}): ${n} of ${PER} points`;
-  const m=await img(`/img/${t.tile}/pre?s=480`); ov.getContext('2d').drawImage(m,0,0,480,480); }
-ov.onclick=async(e)=>{ const t=tiles[i]; const x=Math.round(e.offsetX*1024/480), y=Math.round(e.offsetY*1024/480);
-  center=[Math.min(Math.max(x,CROP/2),1024-CROP/2), Math.min(Math.max(y,CROP/2),1024-CROP/2)]; prePt=null;
+function status(){ const t=tiles[i], n=counts[t.tile]||0, ps=(prev[t.tile]||[]).map(d=>`(${d[0].toFixed(0)}, ${d[1].toFixed(0)})`).join(' ');
+  $('status').textContent=`Tile ${i+1} of ${tiles.length} (${t.tile.split('_')[1]*1}): ${n} of ${PER} points kept`+(ps?`; shifts so far (dy, dx): ${ps}`:''); }
+function clearZoom(){ [zpre,zpost,chk].forEach(c=>c.getContext('2d').clearRect(0,0,D,D)); $('keep').disabled=true; $('redo').disabled=true; $('hint').textContent=''; }
+async function show(){ center=null; prePt=null; postPt=null; clearZoom();
+  if(i>=tiles.length){$('status').textContent='All tiles done. Run: python scripts/control_points.py report'; return;}
+  status(); const m=await img(`/img/${tiles[i].tile}/pre?s=240`); ov.getContext('2d').drawImage(m,0,0,240,240); }
+ov.onclick=async(e)=>{ const t=tiles[i]; const x=Math.round(e.offsetX*1024/240), y=Math.round(e.offsetY*1024/240);
+  center=[Math.min(Math.max(x,CROP/2),1024-CROP/2), Math.min(Math.max(y,CROP/2),1024-CROP/2)]; prePt=null; postPt=null; clearZoom();
   const q=`cx=${center[0]}&cy=${center[1]}`;
-  zpre.getContext('2d').drawImage(await img(`/crop/${t.tile}/pre?${q}`),0,0);
-  zpost.getContext('2d').drawImage(await img(`/crop/${t.tile}/raw?${q}`),0,0); };
-function mark(c,x,y){const g=c.getContext('2d'); g.strokeStyle='#ff2d55'; g.lineWidth=2; g.beginPath(); g.arc(x,y,7,0,7); g.moveTo(x-11,y); g.lineTo(x+11,y); g.moveTo(x,y-11); g.lineTo(x,y+11); g.stroke();}
+  imPre=await img(`/crop/${t.tile}/pre?${q}`); imPost=await img(`/crop/${t.tile}/raw?${q}`);
+  zpre.getContext('2d').drawImage(imPre,0,0); zpost.getContext('2d').drawImage(imPost,0,0); };
+function cross(c,x,y,col){const g=c.getContext('2d'); g.strokeStyle=col; g.lineWidth=2; g.beginPath(); g.moveTo(x-11,y); g.lineTo(x+11,y); g.moveTo(x,y-11); g.lineTo(x,y+11); g.stroke();}
+function ring(c,x,y,col){const g=c.getContext('2d'); g.strokeStyle=col; g.lineWidth=2; g.beginPath(); g.arc(x,y,9,0,7); g.stroke();}
 const toImg=(e)=>[center[0]-CROP/2+(e.offsetX+0.5)/ZOOM-0.5, center[1]-CROP/2+(e.offsetY+0.5)/ZOOM-0.5];
-zpre.onclick=(e)=>{ if(!center) return; prePt=toImg(e); mark(zpre,e.offsetX,e.offsetY); };
-zpost.onclick=async(e)=>{ if(!center||!prePt) return; const p=toImg(e); mark(zpost,e.offsetX,e.offsetY); const t=tiles[i];
+zpre.onclick=(e)=>{ if(!center) return; prePt=[toImg(e), [e.offsetX,e.offsetY]]; postPt=null;
+  zpre.getContext('2d').drawImage(imPre,0,0); cross(zpre,e.offsetX,e.offsetY,'#ff2d55');
+  zpost.getContext('2d').drawImage(imPost,0,0); ring(zpost,e.offsetX,e.offsetY,'#2ad4ff'); chk.getContext('2d').clearRect(0,0,D,D); };
+zpost.onclick=(e)=>{ if(!center||!prePt) return; postPt=[toImg(e),[e.offsetX,e.offsetY]];
+  zpost.getContext('2d').drawImage(imPost,0,0); ring(zpost,prePt[1][0],prePt[1][1],'#2ad4ff'); cross(zpost,e.offsetX,e.offsetY,'#ff2d55');
+  drawCheck(); $('keep').disabled=false; $('redo').disabled=false;
+  const t=tiles[i], d=[prePt[0][1]-postPt[0][1], prePt[0][0]-postPt[0][0]], ps=prev[t.tile]||[];
+  if(ps.length){ const my=ps.map(p=>p[0]).sort((a,b)=>a-b)[Math.floor(ps.length/2)], mx=ps.map(p=>p[1]).sort((a,b)=>a-b)[Math.floor(ps.length/2)];
+    const dev=Math.hypot(d[0]-my,d[1]-mx); $('hint').textContent= dev>10 ? `This point's shift (${d[0].toFixed(0)}, ${d[1].toFixed(0)}) is ${dev.toFixed(0)} px away from the other points of this tile. Check carefully before keeping it.` : ''; } };
+function drawCheck(){ // before everywhere, after (moved by your shift) in every other 48 px square
+  const g=chk.getContext('2d'); g.clearRect(0,0,D,D); g.drawImage(imPre,0,0);
+  const ox=prePt[1][0]-postPt[1][0], oy=prePt[1][1]-postPt[1][1], S=40;
+  g.save(); g.beginPath(); for(let y=0;y<D;y+=S) for(let x=0;x<D;x+=S) if(((x+y)/S)%2===1) g.rect(x,y,S,S); g.clip();
+  g.fillStyle='#000'; g.fillRect(0,0,D,D); g.drawImage(imPost,ox,oy); g.restore();
+  g.strokeStyle='rgba(255,255,255,.35)'; g.lineWidth=1; for(let k=S;k<D;k+=S){g.beginPath();g.moveTo(k,0);g.lineTo(k,D);g.moveTo(0,k);g.lineTo(D,k);g.stroke();}
+  cross(chk,prePt[1][0],prePt[1][1],'#ff2d55'); }
+$('keep').onclick=async()=>{ const t=tiles[i];
   const r=await (await fetch('/api/point',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({tile:t.tile,pre_x:prePt[0],pre_y:prePt[1],post_x:p[0],post_y:p[1]})})).json();
-  counts[t.tile]=r.count; prePt=null; document.getElementById('status').textContent=`Tile ${i+1} of ${tiles.length}: ${r.count} of ${PER} points`;
-  if(r.count>=PER){ i++; setTimeout(show,400);} };
-document.getElementById('next').onclick=()=>{i++; show();};
-document.getElementById('skip').onclick=async()=>{ await fetch('/api/skip/'+tiles[i].tile,{method:'POST'}); counts[tiles[i].tile]=-1; i++; show(); };
-document.getElementById('undo').onclick=async()=>{ const r=await (await fetch('/api/undo',{method:'POST'})).json(); if(r.tile){counts[r.tile]=r.count; const k=tiles.findIndex(t=>t.tile===r.tile); if(k>=0){i=k;} show();} };
+    body:JSON.stringify({tile:t.tile,pre_x:prePt[0][0],pre_y:prePt[0][1],post_x:postPt[0][0],post_y:postPt[0][1]})})).json();
+  counts[t.tile]=r.count; (prev[t.tile]=prev[t.tile]||[]).push([prePt[0][1]-postPt[0][1], prePt[0][0]-postPt[0][0]]);
+  prePt=null; postPt=null; clearZoom(); status(); if(r.count>=PER){ i++; setTimeout(show,300);} };
+$('redo').onclick=()=>{ postPt=null; zpost.getContext('2d').drawImage(imPost,0,0); if(prePt) ring(zpost,prePt[1][0],prePt[1][1],'#2ad4ff'); chk.getContext('2d').clearRect(0,0,D,D); $('keep').disabled=true; $('redo').disabled=true; $('hint').textContent=''; };
+$('next').onclick=()=>{i++; show();};
+$('skip').onclick=async()=>{ await fetch('/api/skip/'+tiles[i].tile,{method:'POST'}); counts[tiles[i].tile]=-1; i++; show(); };
+$('undo').onclick=async()=>{ const r=await (await fetch('/api/undo',{method:'POST'})).json(); if(r.tile){counts[r.tile]=r.count; (prev[r.tile]||[]).pop(); const k=tiles.findIndex(t=>t.tile===r.tile); if(k>=0){i=k;} show();} };
 load();
 </script></body></html>"""
 
@@ -160,17 +186,18 @@ def collect(port: int) -> None:
 
     @app.get("/", response_class=HTMLResponse)
     def page():
-        return PAGE.replace("%CROP%", str(CROP)).replace("%ZOOM%", str(ZOOM)).replace("%PER%", str(PER_TILE))
+        return PAGE.replace("%D%", str(D)).replace("%CROP%", str(CROP)).replace("%ZOOM%", str(ZOOM)).replace("%PER%", str(PER_TILE))
 
     @app.get("/api/state")
     def state():
-        counts = defaultdict(int)
+        counts, shifts = defaultdict(int), defaultdict(list)
         for r in read_points():
             counts[r["tile"]] += 1
+            shifts[r["tile"]].append([float(r["pre_y"]) - float(r["post_y"]), float(r["pre_x"]) - float(r["post_x"])])
         if skipped.exists():
             for t in skipped.read_text().split():
                 counts[t] = -1
-        return dict(tiles=tiles, counts=counts)
+        return dict(tiles=tiles, counts=counts, shifts=shifts)
 
     @app.get("/img/{tile}/{kind}")
     def image(tile: str, kind: str, s: int = 480):
@@ -179,7 +206,7 @@ def collect(port: int) -> None:
     @app.get("/crop/{tile}/{kind}")
     def crop(tile: str, kind: str, cx: int, cy: int):
         a = rgb(tile, kind)[cy - CROP // 2: cy + CROP // 2, cx - CROP // 2: cx + CROP // 2]
-        return jpeg(a, CROP * ZOOM, nearest=True)
+        return jpeg(a, D, nearest=True)
 
     @app.post("/api/point")
     def point(p: dict):
