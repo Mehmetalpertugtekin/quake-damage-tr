@@ -1,0 +1,302 @@
+[
+ {
+  "tile": "turkey-earthquake_00001066",
+  "source": "own",
+  "scene": "10300100E18CB600",
+  "off_nadir": 34.0,
+  "dy": -1.03,
+  "dx": -4.68,
+  "est_dy": -1.03,
+  "est_dx": -4.68
+ },
+ {
+  "tile": "turkey-earthquake_00000933",
+  "source": "own",
+  "scene": "1040010083278E00",
+  "off_nadir": 27.8,
+  "dy": -3.2,
+  "dx": 0.4,
+  "est_dy": -3.2,
+  "est_dx": 0.4
+ },
+ {
+  "tile": "turkey-earthquake_00000115",
+  "source": "neighbours_far",
+  "scene": "10300100E2226200",
+  "off_nadir": 34.1,
+  "dy": 19.09,
+  "dx": 12.67,
+  "est_dy": 26.4,
+  "est_dx": 15.7
+ },
+ {
+  "tile": "turkey-earthquake_00000819",
+  "source": "neighbours_far",
+  "scene": "10300100E26DC400",
+  "off_nadir": 29.4,
+  "dy": 9.44,
+  "dx": 10.01,
+  "est_dy": 12.99,
+  "est_dx": 11.91
+ },
+ {
+  "tile": "turkey-earthquake_00000194",
+  "source": "neighbours",
+  "scene": "10300500D9F8CC00",
+  "off_nadir": 43.6,
+  "dy": -25.78,
+  "dx": -32.25,
+  "est_dy": -32.5,
+  "est_dx": -32.0
+ },
+ {
+  "tile": "turkey-earthquake_00000251",
+  "source": "own",
+  "scene": "10300500D9F8CC00",
+  "off_nadir": 43.5,
+  "dy": -26.98,
+  "dx": -32.0,
+  "est_dy": -26.98,
+  "est_dx": -32.0
+ },
+ {
+  "tile": "turkey-earthquake_00001030",
+  "source": "neighbours",
+  "scene": "10300100E18CB600",
+  "off_nadir": 34.0,
+  "dy": 1.81,
+  "dx": 0.45,
+  "est_dy": 3.77,
+  "est_dx": 3.93
+ },
+ {
+  "tile": "turkey-earthquake_00001050",
+  "source": "own",
+  "scene": "10300100E18CB600",
+  "off_nadir": 34.0,
+  "dy": -2.78,
+  "dx": -6.68,
+  "est_dy": -2.78,
+  "est_dx": -6.68
+ },
+ {
+  "tile": "turkey-earthquake_00000626",
+  "source": "neighbours",
+  "scene": "10300100E29F9100",
+  "off_nadir": 44.2,
+  "dy": -2.07,
+  "dx": 32.5,
+  "est_dy": -1.74,
+  "est_dx": 32.0
+ },
+ {
+  "tile": "turkey-earthquake_00000612",
+  "source": "own",
+  "scene": "10300100E29F9100",
+  "off_nadir": 44.2,
+  "dy": -1.46,
+  "dx": 32.5,
+  "est_dy": -1.46,
+  "est_dx": 32.5
+ },
+ {
+  "tile": "turkey-earthquake_00000844",
+  "source": "own",
+  "scene": "10300100E26DC400",
+  "off_nadir": 29.0,
+  "dy": 8.96,
+  "dx": 12.13,
+  "est_dy": 8.96,
+  "est_dx": 12.13
+ },
+ {
+  "tile": "turkey-earthquake_00000722",
+  "source": "neighbours",
+  "scene": "10300100E26DC400",
+  "off_nadir": 29.2,
+  "dy": 11.98,
+  "dx": 14.7,
+  "est_dy": 6.05,
+  "est_dx": 7.13
+ },
+ {
+  "tile": "turkey-earthquake_00000101",
+  "source": "neighbours",
+  "scene": "10300100E2226200",
+  "off_nadir": 34.1,
+  "dy": 25.36,
+  "dx": 15.16,
+  "est_dy": 29.28,
+  "est_dx": 17.12
+ },
+ {
+  "tile": "turkey-earthquake_00000447",
+  "source": "own",
+  "scene": "10300100E291D100",
+  "off_nadir": 31.7,
+  "dy": 7.64,
+  "dx": 15.84,
+  "est_dy": 7.64,
+  "est_dx": 15.84
+ },
+ {
+  "tile": "turkey-earthquake_00000376",
+  "source": "neighbours_far",
+  "scene": "10300100E19A4400",
+  "off_nadir": 30.6,
+  "dy": -6.93,
+  "dx": -0.11,
+  "est_dy": -4.13,
+  "est_dx": 6.67
+ },
+ {
+  "tile": "turkey-earthquake_00000496",
+  "source": "neighbours_far",
+  "scene": "10300100E291D100",
+  "off_nadir": 31.8,
+  "dy": -10.91,
+  "dx": -5.78,
+  "est_dy": -5.89,
+  "est_dx": 6.75
+ },
+ {
+  "tile": "turkey-earthquake_00000504",
+  "source": "neighbours",
+  "scene": "10300100E19A4400",
+  "off_nadir": 30.8,
+  "dy": -4.73,
+  "dx": 9.67,
+  "est_dy": -6.82,
+  "est_dx": 6.83
+ },
+ {
+  "tile": "turkey-earthquake_00000481",
+  "source": "neighbours_far",
+  "scene": "10300100E19A4400",
+  "off_nadir": 30.8,
+  "dy": -6.98,
+  "dx": 4.69,
+  "est_dy": -6.19,
+  "est_dx": 4.4
+ },
+ {
+  "tile": "turkey-earthquake_00000450",
+  "source": "own",
+  "scene": "10300100E19A4400",
+  "off_nadir": 30.8,
+  "dy": -6.54,
+  "dx": 3.88,
+  "est_dy": -6.54,
+  "est_dx": 3.88
+ },
+ {
+  "tile": "turkey-earthquake_00000080",
+  "source": "neighbours",
+  "scene": "10300100E2226200",
+  "off_nadir": 34.1,
+  "dy": 18.87,
+  "dx": 12.68,
+  "est_dy": 5.11,
+  "est_dx": 6.81
+ },
+ {
+  "tile": "turkey-earthquake_00000505",
+  "source": "neighbours",
+  "scene": "10300100E19A4400",
+  "off_nadir": 30.8,
+  "dy": -3.07,
+  "dx": 11.26,
+  "est_dy": -11.97,
+  "est_dx": -4.57
+ },
+ {
+  "tile": "turkey-earthquake_00000478",
+  "source": "own",
+  "scene": "10300100E19A4400",
+  "off_nadir": 30.8,
+  "dy": -6.98,
+  "dx": 4.23,
+  "est_dy": -6.98,
+  "est_dx": 4.23
+ },
+ {
+  "tile": "turkey-earthquake_00000518",
+  "source": "neighbours_far",
+  "scene": "10300100E29F9100",
+  "off_nadir": 44.2,
+  "dy": -5.81,
+  "dx": 22.79,
+  "est_dy": -12.98,
+  "est_dx": 10.76
+ },
+ {
+  "tile": "turkey-earthquake_00000459",
+  "source": "neighbours",
+  "scene": "10300100E291D100",
+  "off_nadir": 31.7,
+  "dy": 5.56,
+  "dx": 14.99,
+  "est_dy": -13.8,
+  "est_dx": -9.96
+ },
+ {
+  "tile": "turkey-earthquake_00001063",
+  "source": "neighbours_far",
+  "scene": "10300100E18CB600",
+  "off_nadir": 34.0,
+  "dy": -2.89,
+  "dx": -6.47,
+  "est_dy": -1.21,
+  "est_dx": -2.56
+ },
+ {
+  "tile": "turkey-earthquake_00000156",
+  "source": "own",
+  "scene": "10300100E2226200",
+  "off_nadir": 34.0,
+  "dy": 23.18,
+  "dx": 14.08,
+  "est_dy": 23.18,
+  "est_dx": 14.08
+ },
+ {
+  "tile": "turkey-earthquake_00001076",
+  "source": "neighbours_far",
+  "scene": "10300100E18CB600",
+  "off_nadir": 34.1,
+  "dy": -2.95,
+  "dx": -6.64,
+  "est_dy": -9.09,
+  "est_dx": -18.57
+ },
+ {
+  "tile": "turkey-earthquake_00000950",
+  "source": "own",
+  "scene": "1050050044DE7E00",
+  "off_nadir": 23.1,
+  "dy": 7.66,
+  "dx": -5.81,
+  "est_dy": 7.66,
+  "est_dx": -5.81
+ },
+ {
+  "tile": "turkey-earthquake_00001070",
+  "source": "neighbours",
+  "scene": "10300100E18CB600",
+  "off_nadir": 34.1,
+  "dy": -11.87,
+  "dx": -23.15,
+  "est_dy": -8.04,
+  "est_dx": -15.86
+ },
+ {
+  "tile": "turkey-earthquake_00000931",
+  "source": "own",
+  "scene": "1040010082698700",
+  "off_nadir": 6.0,
+  "dy": 6.76,
+  "dx": -1.63,
+  "est_dy": 6.76,
+  "est_dx": -1.63
+ }
+]
