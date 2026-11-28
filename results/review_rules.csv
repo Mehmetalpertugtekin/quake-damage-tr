@@ -1,0 +1,6 @@
+rule,buildings,automatic,deferred,deferred_share,destroyed_total,destroyed_deferred,intact_deferred,fa_rate_automatic,recall_automatic,recall_all_destroyed,precision_automatic
+no rule,38951,38951,0,0.0,501,0,0,0.3772,0.7026,0.7026,0.0236
+off-nadir <= 28.3 deg,38951,4380,34571,0.8876,501,420,33724,0.0268,0.5309,0.0858,0.2544
+off-nadir <= 34.1 deg,38951,23213,15738,0.404,501,354,15000,0.1636,0.483,0.1417,0.0186
+confidence >= 0.5,38951,27901,11050,0.2837,501,167,10681,0.3538,0.7665,0.511,0.0255
+off-nadir <= 34.1 deg and confidence >= 0.5,38951,17448,21503,0.5521,501,402,20684,0.1048,0.5051,0.0998,0.0269
