@@ -43,6 +43,7 @@ button, input, select { font: inherit; color: inherit; }
 .seg { border: 1px solid var(--rule); background: var(--panel); padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
 .seg[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .find { margin-left: 10px; font-size: 13px; color: var(--ink-2); }
+.find select { margin-left: 4px; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); max-width: 210px; }
 .find input { width: 84px; margin-left: 4px; padding: 4px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); }
 
 .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 40%); }
@@ -51,6 +52,18 @@ button, input, select { font: inherit; color: inherit; }
 .legend { position: absolute; left: 12px; bottom: 12px; z-index: 500; background: rgba(255,255,255,.94);
   border: 1px solid var(--rule); border-radius: 6px; padding: 8px 12px; font-size: 12.5px; }
 .legend-title { font-weight: 600; margin-bottom: 2px; }
+.maplayers { display: grid; gap: 1px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+.maplayers label { cursor: pointer; }
+.ramp { display: inline-block; width: 14px; height: 10px; margin-right: 8px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.15); }
+.secondary { background: var(--panel); color: var(--survey); border: 1px solid var(--survey); border-radius: 6px; padding: 6px 14px; font-weight: 600; cursor: pointer; }
+.secondary:disabled { opacity: .5; cursor: progress; }
+.cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 14px; }
+.cmp figure { margin: 0; }
+.cmp .mini { position: relative; aspect-ratio: 1; background: #222; border-radius: 4px; overflow: hidden; }
+.cmp .mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cmp .mini img.ov { opacity: .7; image-rendering: pixelated; }
+.cmp figcaption { font-size: 13px; margin-top: 6px; }
+.cmp figcaption strong { font-weight: 600; }
 .sw { display: inline-block; width: 14px; height: 10px; margin-right: 8px; vertical-align: -1px; border: 1.5px solid; }
 .sw-clear { background: rgba(31,95,173,.45); border-color: var(--clear); }
 .sw-mixed { background: rgba(125,152,187,.35); border-color: var(--mixed); }
@@ -119,6 +132,8 @@ summary { cursor: pointer; color: var(--survey); }
 .foot { margin-top: 18px; color: var(--ink-2); font-size: 12.5px; }
 
 .leaflet-container { font: inherit; }
+.cluster { display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(28,40,51,.45); font-size: 12.5px; font-weight: 700; cursor: zoom-in; }
 .leaflet-tooltip { font-size: 12.5px; }
 
 @media (max-width: 900px) {

@@ -5,6 +5,12 @@ the before/after images with a slider, run the model on the laptop CPU and compa
 with the BRIGHT reference labels. Tiles from oblique or snowy post-event images carry a reliability
 notice whose numbers come from `results/scene_conditions/scenes.csv`.
 
+The map has three layers (bottom-left): post-event image angle, share of buildings destroyed according
+to the reference, and share destroyed according to the model chosen at the top. The damage layers cover
+the test half only, so the reference and every model are compared on the same tiles. Zoomed out, nearby
+tiles merge into one marker that shows the share; click it to zoom in to the tiles. On a selected tile,
+"Compare all models" runs every model in `models/` and shows their verdicts side by side.
+
 ## Run (Windows, from the repository folder)
 
 ```powershell
@@ -23,6 +29,7 @@ OpenStreetMap background only appears when online.
 | `data/kaggle/quake-damage-tr-turkey/` | `scripts/package_kaggle.py` (tiles.csv + pre/post/target GeoTIFFs) |
 | `models/*.onnx` | `scripts/export_onnx.py <checkpoint.pt> models/<name>.onnx` (every .onnx file appears in the model menu) |
 | `results/d1_siamese_r34/turkey_buildings.csv` | notebook 03 (split and the D2 evaluation) |
+| `results/d3_finetune/buildings_k200_full_s0.csv` | notebook 04 (map layer for the fine-tuned model; not in git) |
 | `results/scene_conditions/*.csv` | `scripts/scene_conditions.py` |
 
 Results are cached in `demo/cache/` (not in git), so a tile already run during rehearsal opens instantly.

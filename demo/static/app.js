@@ -13,9 +13,16 @@ const BAND_TEXT = {
   oblique: "Oblique image (above 35°)",
 };
 const CLASSES = ["intact", "damaged", "destroyed"];
+// share of a tile's buildings called destroyed: one red hue, light to dark
+const DMG_STEPS = [[0, "#f3ebe8", "0%"], [0.0001, "#ecc9bf", "below 2%"], [0.02, "#df9e8c", "2–5%"],
+                   [0.05, "#cc735c", "5–10%"], [0.10, "#b04c35", "10–20%"], [0.20, "#82291a", "20% or more"]];
+const NOT_EVALUATED = { color: "#97a8ba", weight: 1, fillColor: "#ffffff", fillOpacity: 0.06, dashArray: "2 4" };
+let mapLayer = "angle";
 
 let META, map, current = null, filter = "all";
 const rects = new Map();
+const DOT_ZOOM = 13;               // below this zoom, nearby tiles are merged into one labelled marker
+let groupLayer = null;
 let postLayer = null, selectedRect = null;
 
 init();
@@ -30,7 +37,11 @@ async function init() {
   } else {
     sel.innerHTML = META.models.map((m) => `<option value="${m}">${m}</option>`).join("");
   }
-  sel.addEventListener("change", () => current && showPrediction());
+  sel.addEventListener("change", () => { restyleAll(); renderModelSummary(); if (current) { showPrediction(); $("cmp").hidden = true; } });
+  document.querySelectorAll("input[name=maplayer]").forEach((r) => r.addEventListener("change", (e) => { mapLayer = e.target.value; restyleAll(); }));
+  $("compare").addEventListener("click", compareAll);
+  if (META.models.length < 2) $("compare").hidden = true;
+  restyleAll(); renderModelSummary();
   $("run").addEventListener("click", runModel);
   document.querySelectorAll("input[name=layer]").forEach((r) => r.addEventListener("change", updateOverlay));
   $("opacity").addEventListener("input", updateOverlay);
@@ -53,11 +64,151 @@ function buildMap() {
   const all = [];
   for (const t of META.tiles) {
     const r = L.rectangle(t.bounds, { ...BAND_STYLE[t.band] }).addTo(map);
-    r.bindTooltip(`Tile ${t.number}, ${t.off_nadir.toFixed(0)}°, ${t.date}`, { sticky: true });
+    r.bindTooltip(() => tooltipFor(t), { sticky: true });
     r.on("click", () => select(t.id, false));
     rects.set(t.id, r); all.push(t.bounds);
   }
-  map.fitBounds(L.latLngBounds(all.flat()), { padding: [20, 20] });
+  groupLayer = L.layerGroup().addTo(map);
+  // keep the bottom-left legend clear of the data
+  map.fitBounds(L.latLngBounds(all.flat()), { paddingTopLeft: [270, 30], paddingBottomRight: [40, 40] });
+  map.whenReady(() => { map.on("zoomend", updateDots); updateDots(); });
+}
+
+function updateDots() {
+  // At city scale a 360 m tile is a speck, so nearby tiles are merged into one marker that
+  // carries the number: share of buildings destroyed (damage layers) or mean image angle.
+  if (!groupLayer) return;
+  groupLayer.clearLayers();
+  if (map.getZoom() >= DOT_ZOOM) return;
+  const reach = 60, groups = [];       // px: tiles closer than this to a group's first tile join it
+  for (const t of META.tiles) {
+    if (filter !== "all" && t.split !== "test") continue;
+    const c = [(t.bounds[0][0] + t.bounds[1][0]) / 2, (t.bounds[0][1] + t.bounds[1][1]) / 2];
+    const p = map.project(c, map.getZoom());
+    let g = groups.find((x) => Math.hypot(x.p.x - p.x, x.p.y - p.y) < reach);
+    if (!g) { g = { p, tiles: [], lat: 0, lng: 0 }; groups.push(g); }
+    g.tiles.push(t); g.lat += c[0]; g.lng += c[1];
+  }
+  for (const g of groups) {
+    const n = g.tiles.length, at = [g.lat / n, g.lng / n];
+    let fill, text, tip, ink = "#1c2833";
+    if (mapLayer === "angle") {
+      const ang = g.tiles.reduce((a, t) => a + t.off_nadir, 0) / n;
+      const band = ang < 28 ? "clear" : ang <= 35 ? "mixed" : "oblique";
+      fill = { clear: "#1f5fad", mixed: "#7d98bb", oblique: "#dfe5ec" }[band];
+      if (band !== "oblique") ink = "#ffffff";
+      text = `${ang.toFixed(0)}°`;
+      tip = `${n} tiles, mean image angle ${ang.toFixed(1)}°`;
+    } else {
+      let b = 0, d = 0;
+      for (const t of g.tiles) { const c = tileCounts(t); if (c) { b += c[0]; d += c[1]; } }
+      if (!b) { fill = "#ffffff"; text = "–"; tip = `${n} tiles, not in the test half (used for fine-tuning)`; }
+      else {
+        const share = d / b;
+        fill = DMG_STEPS.filter(([lo]) => share >= lo).pop()[1];
+        if (share >= 0.05) ink = "#ffffff";
+        text = share >= 0.1 ? `${(share * 100).toFixed(0)}%` : `${(share * 100).toFixed(1)}%`;
+        const who = mapLayer === "reference" ? "reference" : $("model").value;
+        tip = `${n} tiles · ${who}<br>${fmt(d)} of ${fmt(b)} buildings destroyed`;
+      }
+    }
+    const size = Math.round(Math.min(64, 30 + 4 * Math.sqrt(n)));
+    const icon = L.divIcon({ className: "", iconSize: [size, size],
+      html: `<div class="cluster" style="width:${size}px;height:${size}px;background:${fill};color:${ink}">${text}</div>` });
+    const m = L.marker(at, { icon, keyboard: false }).addTo(groupLayer);
+    m.bindTooltip(tip, { direction: "top", offset: [0, -size / 2] });
+    m.on("click", () => map.fitBounds(L.latLngBounds(g.tiles.flatMap((t) => t.bounds)), { padding: [30, 30], maxZoom: 15 }));
+  }
+}
+
+function tileCounts(t) {
+  // [buildings, destroyed] for the chosen layer, or null when this layer has no data for the tile.
+  // Damage layers cover the test half only, so the reference and every model are compared on the same tiles.
+  if (t.split !== "test") return null;
+  if (mapLayer === "reference") return META.overview.reference[t.id] || null;
+  const m = META.overview.models[$("model").value];
+  const v = m && m[t.id];
+  return v ? [v[0], v[2]] : null;
+}
+
+function styleFor(t) {
+  if (mapLayer === "angle") return { ...BAND_STYLE[t.band] };
+  const c = tileCounts(t);
+  if (!c || !c[0]) return { ...NOT_EVALUATED };
+  const share = c[1] / c[0];
+  const fill = DMG_STEPS.filter(([lo]) => share >= lo).pop()[1];
+  return { color: "#5d6b78", weight: 0.6, fillColor: fill, fillOpacity: 0.85 };
+}
+
+function tooltipFor(t) {
+  const head = `Tile ${t.number}, ${t.off_nadir.toFixed(0)}°, ${t.date}`;
+  if (mapLayer === "angle") return head;
+  const c = tileCounts(t);
+  if (!c) return `${head}<br>not in the test half, or no buildings`;
+  const who = mapLayer === "reference" ? "reference" : $("model").value;
+  return `${head}<br>${who}: ${fmt(c[1])} of ${fmt(c[0])} buildings destroyed`;
+}
+
+function restyleAll() {
+  for (const t of META.tiles) {
+    const r = rects.get(t.id);
+    if (r === selectedRect) continue;
+    r.setStyle(styleFor(t));
+  }
+  if (map) updateDots();
+  renderLegend();
+}
+
+function renderLegend() {
+  if (mapLayer === "angle") {
+    $("legend-body").innerHTML = `<p class="legend-title">Post-event image angle</p>
+      <p><span class="sw sw-clear"></span>below 28°, near vertical</p>
+      <p><span class="sw sw-mixed"></span>28–35°</p>
+      <p><span class="sw sw-oblique"></span>above 35°, oblique</p>`;
+    return;
+  }
+  const who = mapLayer === "reference" ? "BRIGHT reference" : $("model").value;
+  $("legend-body").innerHTML = `<p class="legend-title">Buildings destroyed, share<br><span class="sub">${who}</span></p>`
+    + DMG_STEPS.map(([, col, label]) => `<p><span class="ramp" style="background:${col}"></span>${label}</p>`).join("")
+    + `<p><span class="sw" style="border:1.5px dashed #97a8ba;background:transparent"></span>not in the test half</p>`;
+}
+
+function renderModelSummary() {
+  const s = META.overview.summary[$("model").value];
+  if (!s) { $("model-summary").textContent = "No saved evaluation for this model; run it on single tiles."; return; }
+  const fa = s.predicted_destroyed - s.destroyed_found;
+  $("model-summary").textContent = `Across the ${fmt(s.tiles)} test tiles (${fmt(s.buildings)} buildings) this model calls `
+    + `${fmt(s.predicted_destroyed)} buildings destroyed; ${fmt(s.destroyed_found)} of the reference's ${fmt(s.reference_destroyed)} `
+    + `destroyed buildings are among them, and ${fmt(fa)} of its calls are wrong.`;
+}
+
+async function compareAll() {
+  const t = current;
+  if (!t) return;
+  $("compare").disabled = true; $("run").disabled = true;
+  const out = [];
+  try {
+    for (const m of META.models) {
+      $("status").textContent = `Running ${m} on the CPU…`;
+      const r = await fetch(`/api/predict/${m}/${t.id}`, { method: "POST" });
+      if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+      out.push([m, await r.json()]);
+    }
+    if (current !== t) return;
+    $("status").textContent = `Compared ${out.length} models on this tile`;
+    $("cmp").innerHTML = out.map(([m, res]) => {
+      const intact = res.reference[0], dest = res.reference[2];
+      const line = (dest ? `found ${res.destroyed_found} of ${dest} destroyed` : "no destroyed in the reference")
+        + (intact ? `; ${res.false_alarms} of ${intact} intact called destroyed (${pct(res.false_alarms / intact)})` : "");
+      return `<figure><div class="mini"><img src="/api/image/${t.id}/post.jpg" alt=""><img class="ov" src="/api/overlay/${m}/${t.id}/buildings.png" alt="Building verdicts of ${m}"></div>
+        <figcaption><strong>${m}</strong><br>${line}</figcaption></figure>`;
+    }).join("");
+    $("cmp").hidden = false;
+    $("cmp").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+    showPrediction();
+  } catch (e) {
+    $("status").textContent = `The comparison did not run: ${e.message}`;
+  } finally { $("compare").disabled = false; $("run").disabled = false; }
 }
 
 function setFilter(f) {
@@ -68,6 +219,7 @@ function setFilter(f) {
     if (show && !map.hasLayer(r)) r.addTo(map);
     if (!show && map.hasLayer(r)) map.removeLayer(r);
   }
+  updateDots();
 }
 
 function buildIntro() {
@@ -100,9 +252,12 @@ function buildIntro() {
 function select(id, fly) {
   const t = META.tiles.find((x) => x.id === id);
   if (!t) return;
+  if (current && current.id === id) { if (fly) map.flyToBounds(t.bounds, { maxZoom: 16, duration: 0.6 }); return; }
   current = t;
-  if (selectedRect) selectedRect.setStyle({ ...BAND_STYLE[selectedRect._band] });
-  selectedRect = rects.get(id); selectedRect._band = t.band;
+  const prev = selectedRect && META.tiles.find((x) => rects.get(x.id) === selectedRect);
+  selectedRect = rects.get(id);
+  if (prev) rects.get(prev.id).setStyle(styleFor(prev));
+  $("cmp").hidden = true; $("cmp").innerHTML = "";
   selectedRect.setStyle({ color: "#1c2833", weight: 3, fillOpacity: 0 });
   if (postLayer) map.removeLayer(postLayer);
   postLayer = L.imageOverlay(`/api/image/${id}/post.jpg`, t.bounds, { opacity: 0.95 }).addTo(map);

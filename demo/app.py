@@ -99,7 +99,39 @@ def build_index() -> tuple[dict, dict]:
     return tiles, bands
 
 
+# per-building predictions of the evaluation runs (notebooks 03 and 04), for the damage overview map;
+# a model without such a file still runs, it just has no overview layer
+EVAL_FILES = {
+    "d1_xbd_zero_shot": RESULTS / "d1_siamese_r34" / "turkey_buildings.csv",
+    "d3_turkey_k200_full": RESULTS / "d3_finetune" / "buildings_k200_full_s0.csv",
+}
+
+
+def build_overview(tiles: dict) -> dict:
+    """tile -> [buildings, reference destroyed, predicted destroyed, intact called destroyed, destroyed found]."""
+    models = {}
+    for name, path in EVAL_FILES.items():
+        per = defaultdict(lambda: [0, 0, 0, 0, 0])
+        for r in read_csv(path):
+            g, p = int(r["gt"]), int(r["pred"]); v = per[r["tile"]]
+            v[0] += 1; v[1] += g == 2; v[2] += p == 2; v[3] += (g == 0) and (p == 2); v[4] += (g == 2) and (p == 2)
+        if per:
+            models[name] = {t: [int(x) for x in v] for t, v in per.items()}
+    reference = {}
+    for m in models.values():
+        for t, v in m.items():
+            reference.setdefault(t, v[:2])
+    summary = {}
+    for name, m in models.items():
+        test = [v for t, v in m.items() if tiles.get(t, {}).get("split") == "test"]
+        tot = np.array(test).sum(0) if test else np.zeros(5, int)
+        summary[name] = dict(tiles=len(test), buildings=int(tot[0]), reference_destroyed=int(tot[1]),
+                             predicted_destroyed=int(tot[2]), false_alarms=int(tot[3]), destroyed_found=int(tot[4]))
+    return dict(models=models, reference=reference, summary=summary)
+
+
 TILES, BANDS_INFO = build_index()
+OVERVIEW = build_overview(TILES)
 app = FastAPI(title="Kahramanmaraş 2023 damage demo")
 
 
@@ -194,7 +226,7 @@ def predict(tile: str, model: str) -> dict:
 @app.get("/api/meta")
 def meta() -> JSONResponse:
     return JSONResponse(dict(models=list(model_files()), tiles=list(TILES.values()), bands=BANDS_INFO,
-                             runtime=f"onnxruntime {ort.__version__}, CPU"))
+                             overview=OVERVIEW, runtime=f"onnxruntime {ort.__version__}, CPU"))
 
 
 @app.get("/api/image/{tile}/{kind}.jpg")

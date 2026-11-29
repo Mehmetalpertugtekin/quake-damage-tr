@@ -16,6 +16,7 @@
   <div class="filters" role="group" aria-label="Which tiles to show">
     <button type="button" class="seg" data-filter="all" aria-pressed="true">All tiles</button>
     <button type="button" class="seg" data-filter="test" aria-pressed="false">Test half only</button>
+    <label class="find">Model <select id="model"></select></label>
     <label class="find">Tile <input id="find" type="number" min="0" max="1200" inputmode="numeric" placeholder="e.g. 671"></label>
   </div>
 </header>
@@ -23,11 +24,13 @@
 <main class="layout">
   <section class="mapwrap" aria-label="Map of tiles">
     <div id="map"></div>
-    <div class="legend" aria-label="Map legend">
-      <p class="legend-title">Post-event image angle</p>
-      <p><span class="sw sw-clear"></span>below 28°, near vertical</p>
-      <p><span class="sw sw-mixed"></span>28–35°</p>
-      <p><span class="sw sw-oblique"></span>above 35°, oblique</p>
+    <div class="legend" aria-label="Map layers and legend">
+      <div class="maplayers" role="radiogroup" aria-label="Colour the tiles by">
+        <label><input type="radio" name="maplayer" value="angle" checked> Image angle</label>
+        <label><input type="radio" name="maplayer" value="reference"> Destroyed, reference</label>
+        <label><input type="radio" name="maplayer" value="model"> Destroyed, model</label>
+      </div>
+      <div id="legend-body"></div>
     </div>
   </section>
 
@@ -39,6 +42,8 @@
         run the model on it and check the result against the reference labels.</p>
       <h3>Worth a look</h3>
       <div id="suggestions" class="suggestions"></div>
+      <h3>Selected model on the test half</h3>
+      <p id="model-summary"></p>
       <h3>How far to trust the model</h3>
       <div id="bands"></div>
     </div>
@@ -72,10 +77,11 @@
       </div>
 
       <div class="run">
-        <label>Model <select id="model"></select></label>
         <button type="button" id="run" class="primary">Run model</button>
+        <button type="button" id="compare" class="secondary">Compare all models</button>
         <span id="status" class="status"></span>
       </div>
+      <div id="cmp" class="cmp" hidden></div>
 
       <div id="result" class="result" hidden>
         <p id="r-summary" class="r-summary"></p>
