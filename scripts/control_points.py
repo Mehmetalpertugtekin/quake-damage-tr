@@ -274,7 +274,7 @@ def report() -> None:
         n = len(errs[("ours", group)])
         if not n:
             continue
-        print(f"\n[{group}] {n} tiles: error after applying each method's shift (px; 1 px = 0.35 m)")
+        print(f"\n[{group}] {n} tiles: error after applying each method's shift (px; 1 px = 0.30-0.35 m)")
         for m in methods:
             e = np.array(errs[(m, group)])
             s = dict(tiles=n, median=float(np.median(e)), mean=float(e.mean()), within_4px=float((e <= 4).mean()),

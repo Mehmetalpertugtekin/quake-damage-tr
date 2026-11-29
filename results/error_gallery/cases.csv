@@ -1,0 +1,6 @@
+case,tile,building,area_px,off_nadir,snow_fraction,reference,zero_shot,fine_tuned,buildings_matching_rule
+correct,turkey-earthquake_00000918,75,4710,6.0,0.0,destroyed,destroyed,destroyed,24
+snow,turkey-earthquake_00000619,50,2710,44.0,0.4,intact,destroyed,intact,2400
+oblique,turkey-earthquake_00000226,109,2417,43.6,0.024,intact,destroyed,destroyed,1782
+missed,turkey-earthquake_00000942,74,2485,23.1,0.0,destroyed,intact,intact,53
+lost,turkey-earthquake_00000716,71,2776,29.2,0.09,destroyed,destroyed,intact,58

@@ -75,7 +75,7 @@ function buildMap() {
 }
 
 function updateDots() {
-  // At city scale a 360 m tile is a speck, so nearby tiles are merged into one marker that
+  // At city scale a 330 m tile is a speck, so nearby tiles are merged into one marker that
   // carries the number: share of buildings destroyed (damage layers) or mean image angle.
   if (!groupLayer) return;
   groupLayer.clearLayers();

@@ -50,7 +50,7 @@ for r in rel:
 
 out = dict(reliable_tiles=len(rel), evaluated=len(err["none"]), too_few_neighbours=too_few)
 print(f"{len(rel)} reliable tiles; {len(err['none'])} with >= 2 reliable neighbours within 1,200 m "
-      f"({too_few} without). Error predicting a hidden tile's shift (px; 1 px = 0.35 m):")
+      f"({too_few} without). Error predicting a hidden tile's shift (px; 1 px = 0.30-0.35 m):")
 for m in ("none", "scene median", "neighbours"):
     e = np.array(err[m])
     s = dict(median=float(np.median(e)), mean=float(e.mean()), p90=float(np.percentile(e, 90)),

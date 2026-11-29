@@ -187,7 +187,7 @@ def report() -> None:
     for g in ("all", "own", "neighbour-filled"):
         if not errs[("ours", g)]:
             continue
-        print(f"\n[{g}] {len(errs[('ours', g)])} points: remaining error (px; 1 px = 0.35 m)")
+        print(f"\n[{g}] {len(errs[('ours', g)])} points: remaining error (px; 1 px = 0.30-0.35 m)")
         for m in methods:
             e = np.array(errs[(m, g)])
             summary[f"{g}/{m}"] = dict(n=len(e), median=float(np.median(e)), mean=float(e.mean()), max=float(e.max()))
