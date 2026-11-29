@@ -169,7 +169,51 @@ def fig_alignment():
     fig.savefig(FIG / "fig7_alignment_ablation.png"); plt.close(fig)
 
 
+def fig_d3():
+    rows = rows_ = list(csv.DictReader(open(R / "d3_finetune" / "results.csv")))
+    zs = [r for r in rows if r["mode"] == "zero-shot"][0]
+    ks = [10, 50, 200]
+    fig, axes = plt.subplots(1, 3, figsize=(8.6, 2.7))
+    specs = [("false_alarm_rate", "False-alarm rate", True), ("bld_recall_destroyed", "Destroyed recall", True),
+             ("bld_f1_dmg", "Building damage F1 (3 classes)", False)]
+    for ax, (col, title, pct) in zip(axes, specs):
+        for mode, color, off in (("frozen", "#9aa5b1", -0.04), ("full", BLUE, 0.04)):
+            m, sd = [], []
+            for k in ks:
+                v = np.array([float(r[col]) for r in rows if r["mode"] == mode and int(r["k"]) == k])
+                m.append(v.mean()); sd.append(v.std())
+            x = np.log10(ks) + off
+            ax.errorbar(x, m, yerr=sd, color=color, marker="o", ms=4, lw=2, capsize=3, label=f"fine-tuned, {mode} encoder")
+        ax.axhline(float(zs[col]), color=INK2, ls="--", lw=1)
+        ax.annotate("zero-shot", (np.log10(10) - 0.15, float(zs[col])), xytext=(0, 3), textcoords="offset points", fontsize=7, color=INK2)
+        ax.set_xticks(np.log10(ks), [str(k) for k in ks]); ax.set_xlim(np.log10(10) - 0.2, np.log10(200) + 0.2)
+        ax.set_xlabel("labelled Türkiye tiles (k)"); ax.set_title(title, loc="left", fontsize=9)
+        if pct: ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0) if col == "false_alarm_rate" else matplotlib.ticker.FormatStrFormatter("%.1f"))
+        ax.set_ylim(0, max(0.8, float(zs[col]) * 1.15) if col != "bld_f1_dmg" else 0.2)
+    axes[0].legend(fontsize=6.5, loc="upper right")
+    axes[2].yaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%.2f"))
+    fig.subplots_adjust(wspace=0.38)
+    fig.savefig(FIG / "fig8_d3_finetuning.png"); plt.close(fig)
+
+
+def fig_d3_scenes():
+    sc = list(csv.DictReader(open(R / "d3_finetune" / "per_scene.csv")))
+    sc = [r for r in sc if int(r["intact"]) >= 200]
+    fig, ax = plt.subplots(figsize=(5.4, 2.8))
+    x = np.arange(len(sc)); w = 0.38
+    a = [float(r["zero-shot FA"]) for r in sc]; b = [float(r["k200 full FA"]) for r in sc]
+    b1 = ax.bar(x - w / 2 - 0.01, a, w, color="#9aa5b1", label="zero-shot (xBD only)")
+    b2 = ax.bar(x + w / 2 + 0.01, b, w, color=BLUE, label="fine-tuned, k = 200, full (mean of 3 draws)")
+    bar_labels(ax, b1, "{:.0%}"); bar_labels(ax, b2, "{:.0%}")
+    ax.set_xticks(x, [f"{float(r['off_nadir']):.0f}°" + (" (snow)" if r["scene"] == "10300100E29F9100" else "") for r in sc])
+    ax.set_xlabel("Maxar post-event scene, by off-nadir angle (test half)"); ax.set_ylim(0, 1)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0)); ax.grid(axis="x", visible=False)
+    ax.set_title("False alarms per scene before and after local fine-tuning", loc="left", fontsize=9)
+    ax.legend(fontsize=7, loc="upper left")
+    fig.savefig(FIG / "fig9_d3_per_scene.png"); plt.close(fig)
+
+
 if __name__ == "__main__":
     FIG.mkdir(parents=True, exist_ok=True)
-    for f in (fig_xbd_vs_turkey, fig_confusion, fig_scenes, fig_baseline, fig_gate, fig_training, fig_alignment):
+    for f in (fig_xbd_vs_turkey, fig_confusion, fig_scenes, fig_baseline, fig_gate, fig_training, fig_alignment, fig_d3, fig_d3_scenes):
         f(); print("ok", f.__name__)

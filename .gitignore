@@ -31,3 +31,5 @@ Thumbs.db
 results/**/building_features.csv
 models/
 demo/cache/
+results/**/*.pt
+results/d3_finetune/buildings_*.csv
