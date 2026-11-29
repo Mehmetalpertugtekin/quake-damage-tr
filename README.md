@@ -5,7 +5,7 @@
 **Building damage from satellite images after the 6 February 2023 Kahramanmaraş earthquake: how well
 does a globally trained model transfer to Türkiye, and what does a little local data change?**
 
-CEN 455 Graduation Project · Mehmet Alper TUĞTEKİN (220601066) · supervisor Vahide Nida Uzel
+CEN 455 Graduation Project · Mehmet Alper TUĞTEKİN (220601066) · supervisor Asst. Prof. Dr. V. Nida KILIÇ
 
 ![Five real test buildings: a correct detection, a snow false alarm fixed by fine-tuning, an oblique false alarm, a missed collapse and one lost after fine-tuning](results/figures/fig10_error_gallery.png)
 
