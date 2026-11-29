@@ -1,14 +1,19 @@
-numpy>=1.26
-scikit-image>=0.22
-scipy>=1.11
-rasterio>=1.3
-geopandas>=0.14
-shapely>=2.0
-remotezip>=0.12
-pyyaml>=6.0
-tqdm>=4.66
-matplotlib>=3.8
-torch>=2.2
-torchvision>=0.17
-segmentation-models-pytorch>=0.3
-pytest>=8.0
+# CPU environment: analysis scripts, tests and the offline demo (no GPU needed).
+# Versions are the ones the results were produced with (Windows laptop, Python 3.11).
+# Training and fine-tuning ran on Colab GPUs: see requirements-train.txt.
+numpy==2.4.6
+scipy==1.17.1
+scikit-image==0.26.0
+rasterio==1.4.4
+shapely==2.2.0
+pillow==13.0.0
+pyyaml==6.0.4
+tqdm==4.70.1
+remotezip==0.12.6
+requests==2.34.2
+pandas==3.0.5
+matplotlib==3.11.2
+onnxruntime==1.32.0
+fastapi==0.165.0
+uvicorn==0.54.0
+pytest==9.2.0

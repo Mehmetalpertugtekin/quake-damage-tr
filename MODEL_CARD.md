@@ -1,0 +1,98 @@
+# Model card: Siamese U-Net for building damage after the 2023 Kahramanmaraş earthquake
+
+Two models are released with this project (as ONNX files in `models/`, not in git):
+
+| file | what it is |
+|---|---|
+| `d1_xbd_zero_shot.onnx` | trained on xBD only (D1); used zero-shot on Türkiye (D2) |
+| `d3_turkey_k200_full.onnx` | the D1 model fine-tuned on 200 local Türkiye tiles, all layers (D3, draw 0) |
+
+## Model
+
+- **Architecture:** Siamese U-Net. One ResNet-34 encoder is shared by the pre- and post-event image; at
+  every encoder level the two feature maps are concatenated and fused by a 1×1 convolution; a U-Net
+  decoder predicts 4 classes per pixel (background, intact, damaged, destroyed). Code: `src/quakedmg/model.py`.
+- **Input:** a pre-event and a post-event RGB image of the same area, uint8, normalised with ImageNet
+  mean and standard deviation; any size divisible by 32 (tiles are 1024 × 1024 px).
+- **Output:** per-pixel logits for the 4 classes. A building's verdict is a majority vote inside its
+  footprint over the three damage classes (probabilities rescaled to sum to 1; ties go to the class with
+  the higher mean probability).
+- **Training (D1):** xBD train + tier3 (6,177 image pairs), 20 epochs, 512 px crops, AdamW, learning rate
+  1e-4, weight decay 0.005, seed 42; model selection on the xBD hold split (200 pairs). xBD *minor* and
+  *major damage* are merged into *damaged*, the BRIGHT label scheme. Settings: `results/d1_siamese_r34/config.json`.
+- **Fine-tuning (D3):** k = 200 tiles drawn from the Türkiye pool half (geographic split, 0.05° blocks,
+  seed 42), all layers trained. Notebook `notebooks/04_finetune_turkey_d3.ipynb`.
+- **Size and speed:** about 101 MB per ONNX file; 3.0 s per 1024 px tile on a 2-core cloud CPU
+  (`results/benchmark/`), so the whole study area (1,113 tiles, 120 km²) takes about an hour without a GPU.
+
+## Intended use
+
+- Research and teaching: how far a globally trained damage model transfers to a Turkish earthquake and
+  what a small amount of local labelling changes.
+- A *first look* that helps decide where to send people or order better imagery, always checked by a person.
+
+**Not intended for:** official damage declarations, insurance or compensation decisions, or any decision
+about a single building without a field inspection. The models have not been validated by engineers.
+
+## Evaluation
+
+Test data: the Türkiye test half, 580 tiles and 38,951 reference buildings (BRIGHT labels, Maxar
+post-event images taken within 10 days of the earthquake). Building-level scores; false-alarm rate is the
+share of intact buildings called destroyed. D3 values are mean ± standard deviation over 3 random draws
+of the 200 tiles.
+
+| | xBD test (D1) | Türkiye, zero-shot (D2) | Türkiye, fine-tuned k = 200 (D3) |
+|---|---|---|---|
+| xView2 score (pixel level) | 0.821 | 0.234 | 0.376 ± 0.007 |
+| damage F1 (buildings) | – | 0.066 | 0.143 ± 0.017 |
+| destroyed recall | – | 0.701 | 0.528 ± 0.050 |
+| destroyed precision | – | 0.024 | 0.097 ± 0.020 |
+| false-alarm rate | – | 37.7% | 6.7 ± 2.5% |
+
+False-alarm rate by post-event image angle (off-nadir):
+
+| | below 25° | 25–35° | above 35° |
+|---|---|---|---|
+| zero-shot | 2.7% | 18.4% | 70.2% |
+| fine-tuned k = 200 | 0.8 ± 0.3% | 0.5 ± 0.2% | 16.2 ± 6.0% |
+
+Sources: `results/d1_siamese_r34/test_xbd.csv`, `results/d1_siamese_r34/test_turkey.csv`,
+`results/d3_finetune/summary.csv`.
+
+## Known limitations
+
+- **Image angle and snow dominate the errors.** Above 35° off-nadir, and on the snowy 10 February scene,
+  the zero-shot model calls most intact buildings destroyed. Fine-tuning removes most of these false
+  alarms but not all (figure 10, row 3).
+- **Fine-tuning trades recall for precision.** Destroyed recall falls from 0.70 to 0.53: the fine-tuned
+  model misses collapses the zero-shot model found (figure 10, row 5).
+- **Precision stays low.** Even after fine-tuning fewer than 1 in 10 *destroyed* calls is correct, because
+  destroyed buildings are rare (501 of 38,951 in the test half). Use the output to rank areas, not to
+  label buildings.
+- **Reference footprints are needed.** Verdicts are computed inside BRIGHT building outlines; new or
+  unmapped buildings get no verdict.
+- **Registration.** Post-event images were shifted onto the pre-event grid by an automatic method
+  (median error 3.0 px on 7 fixed control points, but one point is off by 27 px); remaining shifts add
+  errors on small buildings.
+- **One event, one region.** Results hold for this earthquake, these scenes and the BRIGHT labelling
+  rules; they are not a guarantee for other cities or sensors.
+- **xBD contains little earthquake damage.** Its only earthquake in the test split (Mexico 2017, 38 pairs)
+  gets a damage F1 of 0.0, against 0.81 over all xBD test pairs; the model has learnt mostly from wind,
+  flood and fire damage, which is part of why zero-shot transfer is weak.
+
+## Ethical considerations
+
+Wrong *destroyed* calls can send help to the wrong place, and wrong *intact* calls can hide people in
+need. The demo therefore shows a reliability notice on oblique or snowy tiles and the report recommends
+human review of every destroyed call. The imagery is non-commercial (CC BY-NC 4.0), so the models and
+outputs may only be used non-commercially. No personal data is used; images show buildings at about
+0.3 m resolution, not people.
+
+## Data and licences
+
+See [DATA_LICENSES.md](DATA_LICENSES.md).
+
+## Citation
+
+Tuğtekin, M. A. (2026). *Post-earthquake building damage assessment adapted to Türkiye* (CEN 455
+Graduation Project). Department of Computer Engineering.

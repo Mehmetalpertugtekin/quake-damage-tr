@@ -11,6 +11,7 @@ Writes results/benchmark/<computer name>.json and prints a short table.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import os
@@ -21,16 +22,15 @@ from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
-import pandas as pd
 import rasterio
 
 MEAN = np.array([0.485, 0.456, 0.406], np.float32) * 255
 STD = np.array([0.229, 0.224, 0.225], np.float32) * 255
 
 
-def tile_km2(r) -> float:
-    lat = math.radians((r["south"] + r["north"]) / 2)
-    return (r["north"] - r["south"]) * 111.32 * (r["east"] - r["west"]) * 111.32 * math.cos(lat)
+def tile_km2(r: dict) -> float:
+    s, n, w, e = (float(r[k]) for k in ("south", "north", "west", "east"))
+    return (n - s) * 111.32 * (e - w) * 111.32 * math.cos(math.radians((s + n) / 2))
 
 
 def load(data: Path, tile: str) -> dict:
@@ -66,15 +66,15 @@ def main() -> None:
     a = ap.parse_args()
     data, results = Path(a.data), Path(a.results)
 
-    tiles = pd.read_csv(data / "tiles.csv")
+    tiles = list(csv.DictReader(open(data / "tiles.csv", encoding="utf-8")))
     have = {p.name.replace("_pre_disaster.tif", "") for p in (data / "pre").glob("*_pre_disaster.tif")
             if (data / "post" / p.name.replace("_pre_", "_post_")).exists()}
-    split = pd.read_csv(results / "d1_siamese_r34" / "turkey_buildings.csv", usecols=["tile", "split"]).drop_duplicates()
-    test = set(split.loc[split["split"] == "test", "tile"])
-    sample = [t for t in tiles["tile"] if t in test and t in have][: a.tiles]
+    test = {r["tile"] for r in csv.DictReader(open(results / "d1_siamese_r34" / "turkey_buildings.csv", encoding="utf-8"))
+            if r["split"] == "test"}
+    sample = [r["tile"] for r in tiles if r["tile"] in test and r["tile"] in have][: a.tiles]
     if not sample:
         raise SystemExit("no test-half tiles found under --data")
-    area = float(sum(tile_km2(r) for _, r in tiles.iterrows()))
+    area = float(sum(tile_km2(r) for r in tiles))
 
     opts = ort.SessionOptions()
     if a.threads:

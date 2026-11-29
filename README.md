@@ -1,72 +1,122 @@
 # quake-damage-tr
 
-**Post-earthquake building damage assessment from satellite imagery, adapted to Türkiye's building stock.**
+[![tests](https://github.com/Mehmetalpertugtekin/quake-damage-tr/actions/workflows/tests.yml/badge.svg)](https://github.com/Mehmetalpertugtekin/quake-damage-tr/actions/workflows/tests.yml)
 
-CEN 455 Graduation Project — Mehmet Alper TUĞTEKİN (220601066)
+**Building damage from satellite images after the 6 February 2023 Kahramanmaraş earthquake: how well
+does a globally trained model transfer to Türkiye, and what does a little local data change?**
 
-## Research questions
+CEN 455 Graduation Project · Mehmet Alper TUĞTEKİN (220601066) · supervisor Vahide Nida Uzel
 
-- **RQ1** – How well does a model trained on the global xBD dataset perform, zero-shot, on the 6 February 2023 Kahramanmaraş earthquake when measured with the *same* label definition?
-- **RQ2** – How much does fine-tuning with a small number of local (Türkiye) labels improve that performance?
-- **RQ3** – Which damage types are still missed after adaptation?
+![Five real test buildings: a correct detection, a snow false alarm fixed by fine-tuning, an oblique false alarm, a missed collapse and one lost after fine-tuning](results/figures/fig10_error_gallery.png)
 
-## Data
+## Questions and answers
 
-| Source | Role | Link |
-| --- | --- | --- |
-| xBD (xView2) | Training data, pre/post optical, 4 damage levels | https://xview2.org |
-| BRIGHT – Turkey-EQ-2023 | Türkiye labels + pre-event Maxar optical tiles (1,114 tiles, 135,033 buildings) | https://zenodo.org/records/14619797 |
-| Maxar Open Data – Kahramanmaras 2023 | Post-event optical imagery (CC BY-NC 4.0) | https://maxar.com/open-data/turkey-earthquake-2023 |
+| | question | short answer |
+|---|---|---|
+| **RQ1** | How well does a Siamese U-Net trained on xBD work zero-shot on the 2023 earthquake? | Poorly. xView2 score falls from 0.821 (xBD test) to 0.234; 37.7% of intact buildings are called destroyed. |
+| **RQ2** | How much do a few hundred local labels help? | Fine-tuning on 200 tiles cuts false alarms to 6.7 ± 2.5% and doubles damage F1 (0.066 → 0.143), but destroyed recall drops from 0.70 to 0.53. |
+| **RQ3** | Where does it still fail? | Oblique post-event images (above 35°) and snow. Near-vertical images give 2.7% false alarms even zero-shot. |
 
-### Common label scheme (3 classes, follows BRIGHT)
+All numbers are building-level on the Türkiye test half (580 tiles, 38,951 buildings), with a geographic
+split (0.05° blocks) so no test building's neighbourhood was seen in fine-tuning.
 
-| Code | Class | xBD source classes |
-| --- | --- | --- |
-| 0 | background | background |
-| 1 | intact | no-damage |
-| 2 | damaged | minor-damage + major-damage |
-| 3 | destroyed | destroyed |
+## Results
 
-An ablation will also test mapping xBD *minor-damage → intact*, because BRIGHT conservatively labels ambiguous cases as intact.
+| | xBD test | Türkiye zero-shot | Türkiye fine-tuned, k = 200 (3 draws) |
+|---|---|---|---|
+| xView2 score (pixel) | 0.821 | 0.234 | 0.376 ± 0.007 |
+| damage F1 (buildings) | – | 0.066 | 0.143 ± 0.017 |
+| destroyed recall | – | 0.701 | 0.528 ± 0.050 |
+| destroyed precision | – | 0.024 | 0.097 ± 0.020 |
+| intact called destroyed | – | 37.7% | 6.7 ± 2.5% |
 
-## Pipeline
+Other findings:
 
-1. Download BRIGHT Turkey tiles (pre-event optical + labels, GeoTIFF).
-2. For each tile, find Maxar post-event optical scenes covering its footprint (index: opengeos/maxar-open-data; 1,065 post-event scenes within 10 days, same CRS as BRIGHT: EPSG:32637).
-3. Resample the post-event image onto the tile grid; per tile, find the shift that maximises the NCC of gradient images and how ambiguous that peak is.
-4. Reliability is judged by peak sharpness, not absolute NCC (dense urban tiles have low NCC at steep angles). Reliable tiles keep their own shift; others take the median of reliable neighbours within 600 m, or 1200 m ("neighbours_far"). Test results are reported per source as a robustness check.
-5. Train a Siamese change-detection model on xBD (3-class), evaluate zero-shot on Türkiye, then fine-tune with k local tiles.
+- **A rule baseline** (pixel difference and structure inside each footprint, thresholds tuned on the pool
+  half) finds only 32–38% of destroyed buildings: the network is not beaten by simple change detection.
+- **Registration matters.** Without shifting the post-event image onto the pre-event grid, false alarms
+  are 41.7%; with our neighbour-based shifts 35.9% (paired bootstrap difference −5.8 points, 95% CI
+  −6.5 to −5.2). Leave-one-out: predicting a tile's shift from its neighbours errs by 2.2 px, from the
+  scene median by 3.3 px. On 7 fixed control points our shifts leave a median error of 3.0 px (scene
+  median 6.0, no shift 13.1).
+- **Image angle explains most errors.** Zero-shot false alarms are 2.7% below 25°, 18.4% at 25–35° and
+  70.2% above 35° off-nadir. A review rule that defers every tile above 28° would defer 420 of the 501
+  destroyed buildings, so it is not a substitute for fine-tuning.
 
-## Repository layout
+![D3: fine-tuning with k local tiles](results/figures/fig8_d3_finetuning.png)
 
+## Try the demo (offline, laptop CPU)
+
+```powershell
+.venv\Scripts\activate
+pip install -r requirements.txt
+python demo/app.py            # opens http://127.0.0.1:8000
 ```
-configs/      experiment settings (YAML)
-data/         raw / interim / processed  (git-ignored)
-docs/         notes, assignment material
-notebooks/    exploration
-scripts/      command-line data tools
-src/quakedmg/ library code (labels, metrics, registration)
-tests/        unit tests (pytest)
-```
+
+Map of all tiles coloured by image angle or by the share of buildings destroyed (reference or model);
+pick a tile to compare before/after with a slider, run either model (about 3 s per tile on the CPU) and
+compare the verdicts with the reference. Needs the Türkiye tile package and the ONNX models; see
+[demo/README.md](demo/README.md).
+
+## Reproduce
+
+| step | where | output |
+|---|---|---|
+| download BRIGHT Türkiye, match Maxar post-event scenes | `scripts/fetch_bright_turkey.py`, `scripts/find_maxar_post.py` | `data/raw/` |
+| register post-event images | `scripts/align_post_event.py` | `data/processed/turkey_optical/` |
+| package for Colab/Kaggle | `scripts/package_kaggle.py` | `data/kaggle/` |
+| D1: train on xBD | `notebooks/02_baseline_xbd.ipynb` (GPU) | `results/d1_siamese_r34/` |
+| D2: zero-shot on Türkiye, split | `notebooks/03_evaluate_d1_d2.ipynb` (GPU) | `results/d1_siamese_r34/test_turkey.csv` |
+| D3: fine-tune with k = 10, 50, 200 | `notebooks/04_finetune_turkey_d3.ipynb` (GPU) | `results/d3_finetune/` |
+| registration ablation | `notebooks/05_alignment_ablation.ipynb` (GPU) | `results/alignment_ablation/` |
+| calibration control (re-thresholding vs fine-tuning) | `notebooks/06_calibration_control.ipynb` (GPU) | `results/calibration/` |
+| baseline, scene conditions, statistics | `scripts/rule_baseline.py`, `scene_conditions.py`, `alignment_stats*.py`, `consensus_check.py`, `review_rules.py`, `d3_analysis.py` | `results/` |
+| control points | `scripts/fixed_control_points.py` | `results/control_points/` |
+| figures 1–9, figure 10 | `scripts/make_figures.py`, `scripts/error_gallery.py` | `results/figures/` |
+| ONNX export, CPU speed | `scripts/export_onnx.py`, `scripts/benchmark_inference.py` | `models/`, `results/benchmark/` |
+
+Every number in the report comes from a file in `results/`. Large per-building tables and model weights
+are not in git (see `.gitignore`).
 
 ## Setup
 
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt                     # CPU: analysis, demo, tests (pinned versions)
+pip install -r requirements-train.txt               # only for training / ONNX export (GPU)
 pip install -e .
-pytest
+pytest                                              # 21 unit tests, also run on GitHub Actions
 ```
 
-## Status
+## Repository layout
 
-- [x] Repository skeleton, label mapping, metrics, registration utilities
-- [x] Download BRIGHT Turkey subset and inspect tiles (1,114 tiles, EPSG:32637, 0.35 m; building pixels: intact 93.0%, damaged 4.1%, destroyed 2.9%)
-- [x] Match Maxar post-event imagery to BRIGHT tiles (1,114/1,114 tiles have a candidate)
-- [x] Align all tiles: 673 own, 283 neighbours, 157 neighbours_far, 1 rejected; class shares of accepted tiles match the full set (destroyed 2.9%). Limitation: median off-nadir of the post-event scenes is 34 deg; only ~10% of tiles have a scene steeper than 25 deg within 10 days.
-- [ ] Baseline model on xBD
-- [ ] Zero-shot and fine-tuning experiments on Türkiye
+```
+configs/      experiment settings (YAML)
+data/         raw / interim / processed / kaggle  (not in git)
+demo/         offline web demo (FastAPI + Leaflet, ONNX Runtime)
+docs/         notes and assignment material
+models/       ONNX and PyTorch weights (not in git)
+notebooks/    GPU experiments (Colab)
+results/      result tables and figures used in the report
+scripts/      command-line data and analysis tools
+src/quakedmg/ library code: labels, metrics, registration, model
+tests/        unit tests (pytest)
+```
 
-## License & attribution
+## Label scheme (follows BRIGHT)
 
-Code: MIT. Maxar imagery is CC BY-NC 4.0 (non-commercial, academic use only). BRIGHT: see its repository.
+| code | class | xBD source classes |
+|---|---|---|
+| 0 | background | background |
+| 1 | intact | no-damage |
+| 2 | damaged | minor-damage + major-damage |
+| 3 | destroyed | destroyed |
+
+## Model, data and licences
+
+- What the models are for and where they fail: [MODEL_CARD.md](MODEL_CARD.md).
+- Data sources, licences and the credit lines for figures: [DATA_LICENSES.md](DATA_LICENSES.md).
+  All imagery is non-commercial (xBD CC BY-NC-SA 4.0; BRIGHT and Maxar CC BY-NC 4.0).
+- Code: MIT ([LICENSE](LICENSE)).
+
+Imagery in the figures: Maxar Open Data (CC BY-NC 4.0); labels: BRIGHT (Chen et al., 2025).

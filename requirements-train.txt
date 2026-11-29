@@ -1,0 +1,6 @@
+# GPU training (notebooks 02-06 on Google Colab, T4/L4). Install on top of requirements.txt.
+# Colab ships torch/torchvision; the notebooks print the exact versions in their first cell.
+torch>=2.2
+torchvision>=0.17
+segmentation-models-pytorch>=0.3
+onnx>=1.16          # scripts/export_onnx.py
