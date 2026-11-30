@@ -145,3 +145,4 @@ summary { cursor: pointer; color: var(--survey); }
   .top { padding: 10px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.seg.lang { margin-left: 10px; font-weight: 600; min-width: 42px; }

@@ -11,6 +11,9 @@ the test half only, so the reference and every model are compared on the same ti
 tiles merge into one marker that shows the share; click it to zoom in to the tiles. On a selected tile,
 "Compare all models" runs every model in `models/` and shows their verdicts side by side.
 
+The interface is in Turkish by default; the TR/EN button in the header switches to English (texts in
+`static/i18n.js`).
+
 ## Run (Windows, from the repository folder)
 
 ```powershell
