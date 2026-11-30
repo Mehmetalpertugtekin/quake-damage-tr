@@ -1,0 +1,71 @@
+{
+ "zero_shot/roc_auc": 0.7204740064733991,
+ "zero_shot/avg_precision": 0.02997718471521651,
+ "k200_full/roc_auc": 0.8624486268036099,
+ "k200_full/avg_precision": 0.2213002327384796,
+ "k200_frozen/roc_auc": 0.8786864762023417,
+ "k200_frozen/avg_precision": 0.21718442963835471,
+ "k200_full-zero_shot/roc_auc_diff_ci": [
+  0.11507148271571686,
+  0.1652944266185705
+ ],
+ "k200_full-zero_shot/ap_diff_ci": [
+  0.13270470005121784,
+  0.24853584073937485
+ ],
+ "k200_frozen-zero_shot/roc_auc_diff_ci": [
+  0.13797667137714884,
+  0.1796497864108934
+ ],
+ "k200_frozen-zero_shot/ap_diff_ci": [
+  0.13032175400078103,
+  0.2501492864899617
+ ],
+ "operating_points": {
+  "zero-shot, majority vote (D2 rule)": {
+   "false_alarm_rate": 0.3770387797721325,
+   "recall_destroyed": 0.7005988023952096,
+   "precision_destroyed": 0.023577618056022032
+  },
+  "zero-shot, threshold max-F1 on pool": {
+   "false_alarm_rate": 0.10380924687409131,
+   "recall_destroyed": 0.2834331337325349,
+   "precision_destroyed": 0.034491134321107605,
+   "threshold": 0.644116907669173
+  },
+  "k200_full, majority vote": {
+   "false_alarm_rate": 0.1021174231409765,
+   "recall_destroyed": 0.592814371257485,
+   "precision_destroyed": 0.06886158126594018
+  },
+  "zero-shot, threshold set on pool to 10.2% FA": {
+   "false_alarm_rate": 0.032858389066589125,
+   "recall_destroyed": 0.10578842315369262,
+   "precision_destroyed": 0.040396341463414635,
+   "threshold": 0.754240001
+  },
+  "zero-shot, best case: test threshold at 10.2% FA": {
+   "false_alarm_rate": 0.10209098839514658,
+   "recall_destroyed": 0.27944111776447106,
+   "precision_destroyed": 0.03458498023715415,
+   "threshold": 0.645790001
+  },
+  "k200_frozen, majority vote": {
+   "false_alarm_rate": 0.06545243067487906,
+   "recall_destroyed": 0.5568862275449101,
+   "precision_destroyed": 0.09667359667359668
+  },
+  "zero-shot, threshold set on pool to 6.5% FA": {
+   "false_alarm_rate": 0.015728673768801712,
+   "recall_destroyed": 0.04790419161676647,
+   "precision_destroyed": 0.038523274478330656,
+   "threshold": 0.8209500009999999
+  },
+  "zero-shot, best case: test threshold at 6.5% FA": {
+   "false_alarm_rate": 0.06545243067487906,
+   "recall_destroyed": 0.17764471057884232,
+   "precision_destroyed": 0.034309946029298384,
+   "threshold": 0.6889000009999999
+  }
+ }
+}

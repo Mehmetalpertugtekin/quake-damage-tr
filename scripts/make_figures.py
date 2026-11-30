@@ -213,7 +213,37 @@ def fig_d3_scenes():
     fig.savefig(FIG / "fig9_d3_per_scene.png"); plt.close(fig)
 
 
+def fig_calibration():
+    """Notebook 06: is fine-tuning better than a stricter threshold on the xBD model?"""
+    C = R / "calibration"
+    if not (C / "buildings_zero_shot.csv").exists():
+        print("skip fig_calibration: no results/calibration"); return
+    summ = json.load(open(C / "summary.json"))
+    fig, ax = plt.subplots(figsize=(5.0, 3.6))
+    styles = {"zero_shot": ("#9aa5b1", "xBD model, zero-shot"), "k200_full": (BLUE, "fine-tuned k = 200, full"),
+              "k200_frozen": (ORANGE, "fine-tuned k = 200, frozen encoder")}
+    for m, (col, lab) in styles.items():
+        rs = [r for r in rows(C / f"buildings_{m}.csv") if r["split"] == "test" and r["gt"] in ("0", "2")]
+        gt = np.array([r["gt"] == "2" for r in rs]); sc = np.array([float(r["p_destroyed"]) for r in rs])
+        o = np.argsort(-sc, kind="mergesort"); y = gt[o]
+        fa, rec = np.r_[0, np.cumsum(~y) / (~y).sum()], np.r_[0, np.cumsum(y) / y.sum()]
+        ax.plot(fa, rec, color=col, lw=2, label=f"{lab} (AUC {summ[m + '/roc_auc']:.2f})")
+        pred = np.array([r["pred_vote"] == "2" for r in rs])
+        ax.plot(pred[~gt].mean(), pred[gt].mean(), "o", ms=8, color=col, mec="white", mew=2, zorder=5)
+    ax.axvline(0.102, color=INK2, lw=0.8, ls=(0, (2, 2)))
+    ax.annotate("same false-alarm rate (10.2%):\nzero-shot finds 28% of destroyed,\nfine-tuned (full) 59%", (0.102, 0.30),
+                xytext=(0.16, 0.08), fontsize=7.2, color=INK, arrowprops=dict(arrowstyle="-", color=INK2, lw=0.7))
+    ax.set_xlim(0, 0.4); ax.set_ylim(0, 1)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0, decimals=0))
+    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0, decimals=0))
+    ax.set_xlabel("intact buildings called destroyed (false alarms)"); ax.set_ylabel("destroyed buildings found")
+    ax.set_title("Stricter threshold vs local fine-tuning (test half, 38,951 buildings)", loc="left", fontsize=9)
+    ax.plot([], [], "o", color=INK2, mec="white", label="majority vote (the model's normal output)")
+    ax.legend(fontsize=6.8, loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=2)
+    fig.savefig(FIG / "fig12_calibration.png"); plt.close(fig)
+
+
 if __name__ == "__main__":
     FIG.mkdir(parents=True, exist_ok=True)
-    for f in (fig_xbd_vs_turkey, fig_confusion, fig_scenes, fig_baseline, fig_gate, fig_training, fig_alignment, fig_d3, fig_d3_scenes):
+    for f in (fig_xbd_vs_turkey, fig_confusion, fig_scenes, fig_baseline, fig_gate, fig_training, fig_alignment, fig_d3, fig_d3_scenes, fig_calibration):
         f(); print("ok", f.__name__)
