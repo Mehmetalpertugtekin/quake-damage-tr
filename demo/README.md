@@ -11,6 +11,19 @@ the test half only, so the reference and every model are compared on the same ti
 tiles merge into one marker that shows the share; click it to zoom in to the tiles. On a selected tile,
 "Compare all models" runs every model in `models/` and shows their verdicts side by side.
 
+- **Where should teams go first?** The intro panel ranks the test tiles with a reliable image (not oblique,
+  little snow) by the chosen model's predicted destroyed buildings, with numbered pins on the map, and says
+  how many of the reference's destroyed buildings the first 10 tiles hold. Oblique or snowy tiles are listed
+  apart as unconfirmed.
+- **Alignment on/off:** on a tile, shows the post-event image where it was before our alignment (moved back
+  by the tile's shift) over the reference outlines, with a blink button and, for test tiles, the xBD
+  model's false alarms with and without alignment from notebook 05 (`results/alignment_ablation/per_tile.csv`).
+- **Click a building** in the viewer for each model's intact / damaged / destroyed probabilities (models
+  already run on that tile) and the reference class; dragging still moves the before/after divider.
+- **Offline satellite basemap:** small copies of the tile images are drawn on the map from zoom 12, so the
+  map shows imagery without internet. They are built in the background at first start (a few minutes for
+  all 1,113 tiles, cached in `demo/cache/thumbs/`); start the demo once before the presentation.
+
 The interface is in Turkish by default; the TR/EN button in the header switches to English (texts in
 `static/i18n.js`).
 

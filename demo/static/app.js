@@ -23,6 +23,12 @@ const rects = new Map();
 const DOT_ZOOM = 13;               // below this zoom, nearby tiles are merged into one labelled marker
 let groupLayer = null;
 let postLayer = null, selectedRect = null;
+let pinLayer = null, baseLayer = null, basemapKind = "post";
+const baseImgs = new Map();
+const BASE_ZOOM = 12;              // satellite thumbnails from this zoom on
+let alignOn = true, blinkTimer = null, lastPick = null;
+const CLASS_HEX = ["#2e9e8f", "#e9a23b", "#d2373c"];
+const reliable = (t) => t.band !== "oblique" && (t.snow ?? 0) < 0.1;
 
 init();
 
@@ -34,16 +40,26 @@ async function init() {
   const sel = $("model");
   fillModels();
   $("lang").addEventListener("click", () => setLang(LANG === "tr" ? "en" : "tr"));
-  sel.addEventListener("change", () => { restyleAll(); renderModelSummary(); if (current) { showPrediction(); $("cmp").hidden = true; } });
+  sel.addEventListener("change", () => { restyleAll(); renderModelSummary(); renderPriority(); if (current) { showPrediction(); $("cmp").hidden = true; } });
   document.querySelectorAll("input[name=maplayer]").forEach((r) => r.addEventListener("change", (e) => { mapLayer = e.target.value; restyleAll(); }));
   $("compare").addEventListener("click", compareAll);
   if (META.models.length < 2) $("compare").hidden = true;
-  restyleAll(); renderModelSummary();
+  restyleAll(); renderModelSummary(); renderPriority();
   $("run").addEventListener("click", runModel);
+  $("back").addEventListener("click", deselect);
+  document.querySelectorAll("[data-align]").forEach((b) => b.addEventListener("click", () => { stopBlink(); setAlign(b.dataset.align === "on"); }));
+  $("blink").addEventListener("click", toggleBlink);
+  $("outlines").addEventListener("change", updateOutline);
+  document.querySelectorAll("input[name=basemap]").forEach((r) => r.addEventListener("change", (e) => {
+    basemapKind = e.target.value;
+    for (const o of baseImgs.values()) baseLayer.removeLayer(o);
+    baseImgs.clear(); updateBasemap(); restyleAll();
+  }));
+  setupPicking();
   document.querySelectorAll("input[name=layer]").forEach((r) => r.addEventListener("change", updateOverlay));
   $("opacity").addEventListener("input", updateOverlay);
   $("split").addEventListener("input", (e) => setSplit(e.target.value));
-  document.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => setFilter(b.dataset.filter)));
+  document.querySelectorAll(".seg[data-filter]").forEach((b) => b.addEventListener("click", () => setFilter(b.dataset.filter)));
   $("find").addEventListener("change", (e) => {
     const t = META.tiles.find((x) => x.number === Number(e.target.value));
     if (t) select(t.id, true); else e.target.setCustomValidity(T.noTile);
@@ -72,18 +88,21 @@ function applyStatic() {
   document.querySelectorAll("[data-i18n-class]").forEach((el) => { el.textContent = T.classes[Number(el.dataset.i18nClass)]; });
   $("lang").textContent = T.langButton;
   $("lang").setAttribute("aria-label", T.langLabel); $("lang").title = T.langLabel;
+  $("blink").textContent = blinkTimer ? T.blinkStop : T.blink;
   $("tag-after").textContent = current ? T.afterOn(day(current.date)) : T.after;
 }
 
 function setLang(l) {
   LANG = l; T = I18N[l];
   try { localStorage.setItem("demo-lang", l); } catch (e) { /* not saved: fine for this session */ }
-  applyStatic(); fillModels(); buildIntro(); restyleAll(); renderModelSummary();
-  if (current) { renderTileText(current); showPrediction(); $("cmp").hidden = true; }
+  applyStatic(); fillModels(); buildIntro(); restyleAll(); renderModelSummary(); renderPriority();
+  if (current) { renderTileText(current); showPrediction(); $("cmp").hidden = true; if (lastPick) pickBuilding(...lastPick); }
 }
 
 function buildMap() {
   map = L.map("map", { zoomControl: true, preferCanvas: false });
+  map.createPane("basemap"); map.getPane("basemap").style.zIndex = 350;    // over the online map, under the tiles
+  baseLayer = L.layerGroup().addTo(map);
   // basemap only when online; the demo works without it
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19, attribution: "&copy; OpenStreetMap contributors", opacity: 0.55,
@@ -96,9 +115,13 @@ function buildMap() {
     rects.set(t.id, r); all.push(t.bounds);
   }
   groupLayer = L.layerGroup().addTo(map);
+  pinLayer = L.layerGroup().addTo(map);
   // keep the bottom-left legend clear of the data
   map.fitBounds(L.latLngBounds(all.flat()), { paddingTopLeft: [270, 30], paddingBottomRight: [40, 40] });
-  map.whenReady(() => { map.on("zoomend", updateDots); updateDots(); });
+  map.whenReady(() => {
+    map.on("zoomend", restyleAll); map.on("moveend", updateBasemap);
+    restyleAll(); updateBasemap();
+  });
 }
 
 function updateDots() {
@@ -159,12 +182,75 @@ function tileCounts(t) {
 }
 
 function styleFor(t) {
-  if (mapLayer === "angle") return { ...BAND_STYLE[t.band] };
+  // over the satellite basemap the fills thin out so the imagery shows through
+  const overImagery = basemapKind !== "off" && map && map.getZoom() >= DOT_ZOOM;
+  if (mapLayer === "angle") {
+    const st = { ...BAND_STYLE[t.band] };
+    if (overImagery) st.fillOpacity = 0.06;
+    return st;
+  }
   const c = tileCounts(t);
-  if (!c || !c[0]) return { ...NOT_EVALUATED };
+  if (!c || !c[0]) return { ...NOT_EVALUATED, fillOpacity: overImagery ? 0 : NOT_EVALUATED.fillOpacity };
   const share = c[1] / c[0];
   const fill = DMG_STEPS.filter(([lo]) => share >= lo).pop()[1];
-  return { color: "#5d6b78", weight: 0.6, fillColor: fill, fillOpacity: 0.85 };
+  return { color: overImagery ? fill : "#5d6b78", weight: overImagery ? 2.5 : 0.6, fillColor: fill, fillOpacity: overImagery ? 0.3 : 0.85 };
+}
+
+function updateBasemap() {
+  // offline satellite basemap: a small copy of each tile's image, loaded for the tiles in view
+  if (!map || basemapKind === "off" || map.getZoom() < BASE_ZOOM) {
+    if (basemapKind === "off") { for (const o of baseImgs.values()) baseLayer.removeLayer(o); baseImgs.clear(); }
+    return;
+  }
+  const view = map.getBounds().pad(0.4);
+  for (const t of META.tiles) {
+    if (baseImgs.has(t.id) || !view.intersects(t.bounds)) continue;
+    const o = L.imageOverlay(`/api/thumb/${t.id}/${basemapKind}.jpg`, t.bounds, { pane: "basemap", interactive: false });
+    o.on("error", () => { baseLayer.removeLayer(o); });
+    baseLayer.addLayer(o); baseImgs.set(t.id, o);
+  }
+}
+
+function priorityRanking() {
+  const m = META.overview.models[$("model").value];
+  if (!m) return null;
+  const rows = META.tiles.filter((t) => t.split === "test" && m[t.id]).map((t) => ({ t, v: m[t.id] }));
+  const byPred = (a, b) => b.v[2] - a.v[2] || a.t.number - b.t.number;
+  const rel = rows.filter((r) => reliable(r.t)).sort(byPred), unrel = rows.filter((r) => !reliable(r.t)).sort(byPred);
+  return { rel, unrel };
+}
+
+function renderPriority() {
+  const r = priorityRanking();
+  pinLayer.clearLayers();
+  if (!r) { $("prio-lead").textContent = T.prioNone; $("prio-list").innerHTML = ""; $("prio-eval").textContent = ""; $("prio-unrel").hidden = true; return; }
+  const K = 10, top = r.rel.slice(0, K);
+  const row = ({ t, v }, i, cls) => `<li><button type="button" class="${cls}" data-tile="${t.id}"><span class="rank">${i + 1}</span>
+    <span><strong>${T.tileTitle(t.number)}</strong> · ${T.prioPred(fmt(v[2]))}<span class="meta">${num(t.off_nadir, 0)}°, ${day(t.date)}</span></span>
+    <span class="refn">${T.prioRef(fmt(v[1]))}</span></button></li>`;
+  $("prio-lead").textContent = T.prioLead(modelName($("model").value));
+  $("prio-list").innerHTML = top.map((x, i) => row(x, i, "")).join("");
+  const found = top.reduce((a, x) => a + x.v[1], 0);
+  const best = [...r.rel].sort((a, b) => b.v[1] - a.v[1]).slice(0, K).reduce((a, x) => a + x.v[1], 0);
+  const total = r.rel.reduce((a, x) => a + x.v[1], 0);
+  $("prio-eval").textContent = T.prioEval(K, fmt(found), fmt(best), fmt(total));
+  $("prio-unrel").hidden = !r.unrel.length;
+  $("prio-unrel-sum").textContent = T.prioUnrel(fmt(r.unrel.length), fmt(r.unrel.reduce((a, x) => a + x.v[2], 0)));
+  $("prio-unrel-list").innerHTML = r.unrel.slice(0, 5).map((x, i) => row(x, i, "unrel")).join("");
+  document.querySelectorAll(".prio-list button").forEach((b) => b.addEventListener("click", () => select(b.dataset.tile, true)));
+  top.forEach(({ t }, i) => {
+    const c = [(t.bounds[0][0] + t.bounds[1][0]) / 2, (t.bounds[0][1] + t.bounds[1][1]) / 2];
+    const icon = L.divIcon({ className: "", iconSize: [26, 26], html: `<div class="pin">${i + 1}</div>` });
+    L.marker(c, { icon, zIndexOffset: 1000, keyboard: false, title: T.tileTitle(t.number) }).on("click", () => select(t.id, true)).addTo(pinLayer);
+  });
+  updatePins();
+}
+
+function updatePins() {
+  if (!pinLayer) return;
+  const show = map.getZoom() >= BASE_ZOOM;
+  if (show && !map.hasLayer(pinLayer)) pinLayer.addTo(map);
+  if (!show && map.hasLayer(pinLayer)) map.removeLayer(pinLayer);
 }
 
 function tooltipFor(t) {
@@ -182,7 +268,7 @@ function restyleAll() {
     if (r === selectedRect) continue;
     r.setStyle(styleFor(t));
   }
-  if (map) updateDots();
+  if (map) { updateDots(); updatePins(); }
   renderLegend();
 }
 
@@ -221,6 +307,7 @@ async function compareAll() {
     }
     if (current !== t) return;
     $("status").textContent = T.compared(out.length);
+    if (lastPick) pickBuilding(...lastPick);
     $("cmp").innerHTML = out.map(([m, res]) => {
       const intact = res.reference[0], dest = res.reference[2];
       const line = (dest ? T.cmpFound(fmt(res.destroyed_found), fmt(dest)) : T.cmpNoDestroyed)
@@ -288,10 +375,100 @@ function select(id, fly) {
   if (fly) map.flyToBounds(t.bounds, { maxZoom: 16, duration: 0.6 });
 
   $("intro").hidden = true; $("tile").hidden = false;
+  $("panel").scrollTop = 0;
+  stopBlink(); setAlign(true); $("outlines").checked = false; updateOutline(); clearPick();
   $("img-pre").src = `/api/image/${id}/pre.jpg`;
   $("img-post").src = `/api/image/${id}/post.jpg`;
   renderTileText(t);
   showPrediction();
+}
+
+function deselect() {
+  stopBlink(); clearPick();
+  if (selectedRect && current) selectedRect.setStyle(styleFor(current));
+  if (postLayer) { map.removeLayer(postLayer); postLayer = null; }
+  current = null; selectedRect = null;
+  $("tile").hidden = true; $("intro").hidden = false; $("panel").scrollTop = 0;
+}
+
+function setAlign(on) {
+  alignOn = on;
+  document.querySelectorAll("[data-align]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.align === "on") === on)));
+  const t = current;
+  // the package holds the aligned image; moving it back by (dx, dy) shows where it was before alignment
+  $("img-post").style.transform = on || !t ? "" : `translate(${(-t.dx / 1024) * 100}%, ${(-t.dy / 1024) * 100}%)`;
+  if (!on && !$("outlines").checked) { $("outlines").checked = true; updateOutline(); }
+}
+
+function toggleBlink() {
+  if (blinkTimer) { stopBlink(); setAlign(true); return; }
+  blinkTimer = setInterval(() => setAlign(!alignOn), 700);
+  if (!$("outlines").checked) { $("outlines").checked = true; updateOutline(); }
+  $("blink").textContent = T.blinkStop;
+}
+
+function stopBlink() {
+  if (blinkTimer) clearInterval(blinkTimer);
+  blinkTimer = null; $("blink").textContent = T.blink;
+}
+
+function updateOutline() {
+  const img = $("img-outline");
+  if (current && $("outlines").checked) { img.src = `/api/outline/${current.id}.png`; img.hidden = false; }
+  else { img.hidden = true; img.removeAttribute("src"); }
+}
+
+function renderAlignInfo(t) {
+  const m = num(t.shift_px * t.pixel_m, 1);
+  let txt = T.alignInfo(num(t.shift_px, 1), m, T.alignSrc[t.align] || t.align);
+  const a = t.ablation;
+  if (a && a.none && a.ours && a.ours[0]) txt += T.alignAbl(fmt(a.none[1]), fmt(a.ours[1]), fmt(a.ours[0]));
+  $("align-info").textContent = txt;
+}
+
+function setupPicking() {
+  // a drag on the viewer moves the divider; a click picks the building under the pointer
+  const split = $("split");
+  let down = null;
+  split.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), v: split.value }; });
+  split.addEventListener("pointerup", (e) => {
+    if (!down) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), quick = performance.now() - down.t < 450;
+    if (moved < 5 && quick) {
+      split.value = down.v; setSplit(down.v);
+      const r = $("viewer").getBoundingClientRect();
+      pickBuilding((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    }
+    down = null;
+  });
+}
+
+function clearPick() { lastPick = null; $("bsel").hidden = true; $("bcard").hidden = true; }
+
+async function pickBuilding(fx, fy) {
+  const t = current;
+  if (!t) return;
+  lastPick = [fx, fy];
+  const b = await (await fetch(`/api/building/${t.id}?x=${fx.toFixed(4)}&y=${fy.toFixed(4)}`)).json();
+  if (current !== t) return;
+  const card = $("bcard");
+  card.hidden = false;
+  if (!b) { $("bsel").hidden = true; card.innerHTML = `<p class="sub">${T.bNone}</p>`; return; }
+  const [y0, x0, y1, x1] = b.box, sel = $("bsel");
+  Object.assign(sel.style, { top: `${y0 * 100}%`, left: `${x0 * 100}%`, height: `${(y1 - y0) * 100}%`, width: `${(x1 - x0) * 100}%` });
+  sel.hidden = false;
+  const chip = (c) => `<span class="chip c${c}">${T.classes[c]}</span>`;
+  let html = `<h4>${T.bTitle(fmt(b.building), fmt(b.of), fmt(b.area_m2))}</h4>
+    <div class="bm-head"><span>${T.bRef}</span>${chip(b.reference)}</div>`;
+  const names = META.models.filter((m) => b.models[m]);
+  if (!names.length) html += `<p class="sub" style="margin-top:8px">${T.bNotRun}</p>`;
+  for (const m of names) {
+    const p = b.models[m];
+    html += `<div class="bm"><div class="bm-head"><strong>${modelName(m)}</strong>${chip(p[3])}</div>`
+      + T.classes.map((c, i) => `<div class="pbar"><span>${c}</span><span class="track"><span class="fill" style="display:block;width:${(p[i] * 100).toFixed(1)}%;background:${CLASS_HEX[i]}"></span></span><span class="v">${pct(p[i])}</span></div>`).join("")
+      + `</div>`;
+  }
+  card.innerHTML = html;
 }
 
 function renderTileText(t) {
@@ -299,6 +476,7 @@ function renderTileText(t) {
   $("t-sub").textContent = T.tileSub(day(t.date), t.scene, num(t.off_nadir, 1), T.halves[t.split] || t.split);
   $("tag-after").textContent = T.afterOn(day(t.date));
   renderNotice(t);
+  renderAlignInfo(t);
   $("foot").textContent = T.foot(t.align === "own", num(t.shift_px, 1), META.runtime);
 }
 
@@ -336,6 +514,7 @@ async function runModel() {
       $("result").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
       const l = document.querySelector("input[name=layer][value=buildings]"); l.checked = true;
       updateOverlay();
+      if (lastPick) pickBuilding(...lastPick);
     }
   } catch (e) {
     $("status").textContent = T.failed(e.message);

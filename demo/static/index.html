@@ -32,6 +32,12 @@
         <label><input type="radio" name="maplayer" value="model"> <span data-i18n="layerModel"></span></label>
       </div>
       <div id="legend-body"></div>
+      <div class="basemap" role="radiogroup" data-i18n-aria="basemap">
+        <span class="legend-title" data-i18n="basemap"></span>
+        <label><input type="radio" name="basemap" value="post" checked> <span data-i18n="bmPost"></span></label>
+        <label><input type="radio" name="basemap" value="pre"> <span data-i18n="bmPre"></span></label>
+        <label><input type="radio" name="basemap" value="off"> <span data-i18n="bmOff"></span></label>
+      </div>
     </div>
   </section>
 
@@ -40,6 +46,13 @@
       <h2 data-i18n="introTitle"></h2>
       <p id="intro-stats" class="lead"></p>
       <p data-i18n="introText"></p>
+      <section class="prio" aria-labelledby="prio-title">
+        <h3 id="prio-title" data-i18n="prioTitle"></h3>
+        <p id="prio-lead" class="sub"></p>
+        <ol id="prio-list" class="prio-list"></ol>
+        <p id="prio-eval" class="sub"></p>
+        <details id="prio-unrel"><summary id="prio-unrel-sum"></summary><ol id="prio-unrel-list" class="prio-list"></ol></details>
+      </section>
       <h3 data-i18n="worthALook"></h3>
       <div id="suggestions" class="suggestions"></div>
       <h3 data-i18n="modelOnTest"></h3>
@@ -50,6 +63,7 @@
 
     <div id="tile" hidden>
       <div class="tile-head">
+        <button type="button" id="back" class="linkish" data-i18n="back"></button>
         <h2 id="t-title"></h2>
         <p id="t-sub" class="sub"></p>
       </div>
@@ -59,6 +73,8 @@
         <img id="img-pre" data-i18n-alt="imgPre">
         <div class="after" id="after"><img id="img-post" data-i18n-alt="imgPost"></div>
         <img id="img-overlay" class="overlay" alt="" hidden>
+        <img id="img-outline" class="overlay" alt="" hidden>
+        <div id="bsel" class="bsel" hidden></div>
         <div class="divider" id="divider" aria-hidden="true"><span></span></div>
         <span class="tag tag-l" data-i18n="before"></span>
         <span class="tag tag-r" id="tag-after"></span>
@@ -73,8 +89,20 @@
           <label><input type="radio" name="layer" value="reference"> <span data-i18n="ovRef"></span></label>
         </div>
         <label class="opacity"><span data-i18n="opacity"></span> <input id="opacity" type="range" min="10" max="100" value="70"></label>
+        <div class="align-row">
+          <span class="align-label" data-i18n="alignLabel"></span>
+          <span class="pair" role="group" data-i18n-aria="alignLabel">
+            <button type="button" class="seg sm" data-align="on" aria-pressed="true" data-i18n="alignOn"></button>
+            <button type="button" class="seg sm" data-align="off" aria-pressed="false" data-i18n="alignOff"></button>
+          </span>
+          <button type="button" id="blink" class="secondary sm"></button>
+          <label><input type="checkbox" id="outlines"> <span data-i18n="outlines"></span></label>
+        </div>
+        <p id="align-info" class="sub"></p>
         <p class="key"><span class="k k1"></span><span data-i18n-class="0"></span> <span class="k k2"></span><span data-i18n-class="1"></span> <span class="k k3"></span><span data-i18n-class="2"></span></p>
+        <p class="sub" data-i18n="clickHint"></p>
       </div>
+      <div id="bcard" class="bcard" hidden></div>
 
       <div class="run">
         <button type="button" id="run" class="primary" data-i18n="run"></button>

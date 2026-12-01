@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 import rasterio
+import rasterio.errors
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -48,6 +49,7 @@ ap.add_argument("--results", default=str(ROOT / "results"))
 ap.add_argument("--cache", default=str(DEMO / "cache"))
 ap.add_argument("--port", type=int, default=8000)
 ap.add_argument("--no-browser", action="store_true")
+ap.add_argument("--no-prewarm", action="store_true", help="do not build the offline basemap thumbnails in the background")
 ARGS, _ = ap.parse_known_args()
 DATA, MODELS, RESULTS, CACHE = (Path(p) for p in (ARGS.data, ARGS.models, ARGS.results, ARGS.cache))
 
@@ -70,15 +72,24 @@ def build_index() -> tuple[dict, dict]:
         split[r["tile"]] = r["split"]
         evals[r["tile"]][int(r["gt"]), int(r["pred"])] += 1
     tiles = {}
+    # notebook 05, per test tile: the xBD model without alignment ("none") and with ours
+    ablation = defaultdict(dict)
+    for r in read_csv(RESULTS / "alignment_ablation" / "per_tile.csv"):
+        if r["condition"] in ("none", "ours"):
+            ablation[r["tile"]][r["condition"]] = [int(r[k]) for k in ("intact", "false_alarms", "destroyed", "destroyed_found")]
     for r in read_csv(DATA / "tiles.csv"):
         t, angle = r["tile"], float(r["off_nadir"])
         cm = evals.get(r["tile"])
+        south, north = float(r["south"]), float(r["north"])
         tiles[t] = dict(
             id=t, number=int(t.rsplit("_", 1)[1]), bounds=[[float(r["south"]), float(r["west"])],
                                                            [float(r["north"]), float(r["east"])]],
             scene=r["catalog_id"], date=r["post_date"], off_nadir=angle, band=band_of(angle),
             snow=snow.get(t), split=split.get(t, "unused"), align=r["align_source"],
             shift_px=round(float(np.hypot(float(r["dy"]), float(r["dx"]))), 1),
+            dy=round(float(r["dy"]), 2), dx=round(float(r["dx"]), 2),
+            pixel_m=round((north - south) * 111_320 / 1024, 3),          # tile height / 1024 px
+            ablation=ablation.get(t) or None,
             reference={k: int(float(r[f"px_{k}"])) for k in ("intact", "damaged", "destroyed")},
             d2=None if cm is None else dict(buildings=int(cm.sum()), intact=int(cm[0].sum()), false_alarms=int(cm[0, 2]),
                                             destroyed=int(cm[2].sum()), destroyed_found=int(cm[2, 2])))
@@ -154,6 +165,18 @@ def read_reference(tile: str) -> np.ndarray:
         return s.read(1)
 
 
+@lru_cache(maxsize=32)
+def components(tile: str) -> tuple[np.ndarray, list]:
+    """Reference buildings as connected components (same labelling as the evaluation) and their slices."""
+    comp, _ = ndimage.label(read_reference(tile) > 0)
+    return comp, ndimage.find_objects(comp)
+
+
+def png(rgba: np.ndarray) -> bytes:
+    buf = io.BytesIO(); Image.fromarray(rgba).save(buf, "PNG", optimize=True)
+    return buf.getvalue()
+
+
 def colour(mask: np.ndarray, alpha: int = 255) -> bytes:
     rgba = np.zeros((*mask.shape, 4), np.uint8)
     for c, rgb in CLASS_RGB.items():
@@ -175,23 +198,25 @@ def session(name: str) -> ort.InferenceSession:
     return ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
 
 
-def building_verdicts(ref: np.ndarray, prob: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def building_verdicts(ref: np.ndarray, prob: np.ndarray, comp: np.ndarray, objects: list):
     """Building-level vote inside each reference footprint (same rule as the D2/D3 evaluation).
 
-    Returns a mask where every footprint is painted with the model's class (1-3) and the 3x3 confusion
-    matrix (rows reference, columns model; intact, damaged, destroyed)."""
+    Returns a mask where every footprint is painted with the model's class (1-3), the 3x3 confusion
+    matrix (rows reference, columns model; intact, damaged, destroyed) and, per building, the mean
+    damage-class probabilities (intact, damaged, destroyed; rescaled to sum to 1) with its class."""
     dmg = prob[1:] / np.clip(prob[1:].sum(0, keepdims=True), 1e-6, None)
     votes = dmg.argmax(0)
-    comp, _ = ndimage.label(ref > 0)
-    painted, cm = np.zeros(ref.shape, np.uint8), np.zeros((3, 3), int)
-    for k, sl in enumerate(ndimage.find_objects(comp), 1):
+    painted, cm, per = np.zeros(ref.shape, np.uint8), np.zeros((3, 3), int), []
+    for k, sl in enumerate(objects, 1):
         m = comp[sl] == k
         gt = int(np.bincount(ref[sl][m], minlength=4)[1:4].argmax())
         v = np.bincount(votes[sl][m], minlength=3); top = np.flatnonzero(v == v.max())
-        pred = int(top[np.argmax(dmg[:, sl[0], sl[1]][:, m].mean(1)[top])])
+        mean = dmg[:, sl[0], sl[1]][:, m].mean(1)
+        pred = int(top[np.argmax(mean[top])])
         cm[gt, pred] += 1
         painted[sl][m] = pred + 1
-    return painted, cm
+        per.append([round(float(x), 3) for x in mean] + [pred])
+    return painted, cm, per
 
 
 LOCK = threading.Lock()          # one inference at a time keeps the laptop responsive
@@ -201,7 +226,9 @@ def predict(tile: str, model: str) -> dict:
     out = CACHE / model; out.mkdir(parents=True, exist_ok=True)
     meta = out / f"{tile}.json"
     if meta.exists():
-        return json.loads(meta.read_text())
+        res = json.loads(meta.read_text())
+        if "per_building" in res:                       # results cached by an older demo lack it: run again
+            return res
     pre, post, ref = read_rgb(tile, "pre"), read_rgb(tile, "post"), read_reference(tile)
     x = lambda im: ((im.astype(np.float32) - MEAN) / STD).transpose(2, 0, 1)[None].copy()
     with LOCK:
@@ -210,14 +237,15 @@ def predict(tile: str, model: str) -> dict:
         seconds = time.perf_counter() - t0
     e = np.exp(logits - logits.max(0, keepdims=True)); prob = e / e.sum(0, keepdims=True)
     pixels = prob.argmax(0).astype(np.uint8)
-    painted, cm = building_verdicts(ref, prob)
+    comp, objects = components(tile)
+    painted, cm, per = building_verdicts(ref, prob, comp, objects)
     (out / f"{tile}_pixels.png").write_bytes(colour(pixels))
     (out / f"{tile}_buildings.png").write_bytes(colour(painted))
     res = dict(tile=tile, model=model, seconds=round(seconds, 2), confusion=cm.tolist(),
                buildings=int(cm.sum()), predicted=cm.sum(0).tolist(), reference=cm.sum(1).tolist(),
                false_alarms=int(cm[0, 2]), destroyed_found=int(cm[2, 2]),
                agreement=round(float(np.trace(cm) / cm.sum()), 3) if cm.sum() else None,
-               ran_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+               ran_at=time.strftime("%Y-%m-%d %H:%M:%S"), per_building=per)
     meta.write_text(json.dumps(res))
     return res
 
@@ -255,7 +283,10 @@ def reference(tile: str) -> Response:
 def cached_prediction(model: str, tile: str) -> JSONResponse:
     tile_or_404(tile)
     meta_path = CACHE / model / f"{tile}.json"
-    return JSONResponse(json.loads(meta_path.read_text()) if meta_path.exists() else None)
+    if not meta_path.exists():
+        return JSONResponse(None)
+    res = json.loads(meta_path.read_text()); res.pop("per_building", None)
+    return JSONResponse(res)
 
 
 @app.post("/api/predict/{model}/{tile}")
@@ -263,7 +294,91 @@ def run_prediction(model: str, tile: str) -> JSONResponse:
     tile_or_404(tile)
     if model not in model_files():
         raise HTTPException(404, f"model {model} not found in {MODELS}")
-    return JSONResponse(predict(tile, model))
+    res = dict(predict(tile, model)); res.pop("per_building", None)
+    return JSONResponse(res)
+
+
+@app.get("/api/building/{tile}")
+def building(tile: str, x: float, y: float) -> JSONResponse:
+    """The reference building at (x, y) (fractions of the tile, 0-1), or the nearest one within 12 px,
+    with every model's probabilities for it (models already run on this tile)."""
+    t = tile_or_404(tile)
+    comp, objects = components(tile)
+    h, w = comp.shape
+    r, c = int(np.clip(y * h, 0, h - 1)), int(np.clip(x * w, 0, w - 1))
+    k = int(comp[r, c])
+    if not k:
+        y0, y1, x0, x1 = max(r - 12, 0), min(r + 13, h), max(c - 12, 0), min(c + 13, w)
+        win = comp[y0:y1, x0:x1]
+        if win.any():
+            yy, xx = np.nonzero(win)
+            i = int(np.argmin((yy + y0 - r) ** 2 + (xx + x0 - c) ** 2)); k = int(win[yy[i], xx[i]])
+    if not k:
+        return JSONResponse(None)
+    sl = objects[k - 1]; m = comp[sl] == k
+    ref_class = int(np.bincount(read_reference(tile)[sl][m], minlength=4)[1:4].argmax())
+    models = {}
+    for name in model_files():
+        path = CACHE / name / f"{tile}.json"
+        if not path.exists():
+            continue
+        res = json.loads(path.read_text())
+        if "per_building" not in res:
+            res = predict(tile, name)
+        models[name] = res["per_building"][k - 1]
+    return JSONResponse(dict(building=k, of=len(objects), reference=ref_class,
+                             area_m2=round(float(m.sum()) * t["pixel_m"] ** 2),
+                             box=[sl[0].start / h, sl[1].start / w, sl[0].stop / h, sl[1].stop / w], models=models))
+
+
+@app.get("/api/outline/{tile}.png")
+def outline(tile: str) -> Response:
+    """Reference footprint outlines in white, to see whether the post-event image sits on them."""
+    tile_or_404(tile)
+    path = CACHE / "outline" / f"{tile}.png"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        inside = read_reference(tile) > 0
+        edge = inside & ~ndimage.binary_erosion(inside, iterations=2)
+        rgba = np.zeros((*inside.shape, 4), np.uint8); rgba[edge] = (255, 255, 255, 235)
+        path.write_bytes(png(rgba))
+    return FileResponse(path, media_type="image/png")
+
+
+def thumbnail(tile: str, kind: str) -> Path:
+    path = CACHE / "thumbs" / f"{tile}_{kind}.jpg"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        rgb = read_rgb.__wrapped__(tile, kind)            # uncached: 1,113 tiles would fill the image cache
+        Image.fromarray(rgb).resize((256, 256), Image.BILINEAR).save(path, "JPEG", quality=82)
+    return path
+
+
+@app.get("/api/thumb/{tile}/{kind}.jpg")
+def thumb(tile: str, kind: str) -> Response:
+    """Small copy of a tile's image: the offline satellite basemap of the map."""
+    tile_or_404(tile)
+    if kind not in ("pre", "post"):
+        raise HTTPException(404, "kind must be pre or post")
+    try:
+        return FileResponse(thumbnail(tile, kind), media_type="image/jpeg")
+    except rasterio.errors.RasterioIOError:
+        raise HTTPException(404, "image not found")
+
+
+def prewarm() -> None:
+    """Build every basemap thumbnail once, in the background, so the map works offline at once next time."""
+    n = 0
+    for kind in ("post", "pre"):
+        for tile in TILES:
+            if (CACHE / "thumbs" / f"{tile}_{kind}.jpg").exists():
+                continue
+            try:
+                thumbnail(tile, kind); n += 1
+            except Exception:
+                pass
+    if n:
+        print(f"basemap: {n} thumbnails ready")
 
 
 @app.get("/api/overlay/{model}/{tile}/{layer}.png")
@@ -288,4 +403,6 @@ if __name__ == "__main__":
     print(f"open {url}  (Ctrl+C to stop)")
     if not ARGS.no_browser:
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+    if not ARGS.no_prewarm:
+        threading.Thread(target=prewarm, daemon=True).start()
     uvicorn.run(app, host="127.0.0.1", port=ARGS.port, log_level="warning")
