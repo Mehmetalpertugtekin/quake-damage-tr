@@ -1,0 +1,119 @@
+{
+ "overall": {
+  "D1": {
+   "false_alarm_rate": 0.377197388247112,
+   "recall_destroyed": 0.7025948103792415,
+   "precision_destroyed": 0.023633677991137372,
+   "damage_f1": 0.06611382930501838,
+   "n": 38951,
+   "intact": 37829,
+   "destroyed": 501
+  },
+  "D4": {
+   "false_alarm_rate": 0.16151629702080414,
+   "recall_destroyed": 0.5369261477045908,
+   "precision_destroyed": 0.041295670862757136,
+   "damage_f1": 0.07453442705388333,
+   "n": 38951,
+   "intact": 37829,
+   "destroyed": 501
+  }
+ },
+ "by_angle": {
+  "<25": {
+   "D1": {
+    "false_alarm_rate": 0.027188328912466843,
+    "recall_destroyed": 0.45901639344262296,
+    "precision_destroyed": 0.2413793103448276,
+    "damage_f1": 0.21435997627093972,
+    "n": 3223,
+    "intact": 3016,
+    "destroyed": 61
+   },
+   "D4": {
+    "false_alarm_rate": 0.021883289124668436,
+    "recall_destroyed": 0.5409836065573771,
+    "precision_destroyed": 0.33,
+    "damage_f1": 0.13583992824520139,
+    "n": 3223,
+    "intact": 3016,
+    "destroyed": 61
+   }
+  },
+  "25-35": {
+   "D1": {
+    "false_alarm_rate": 0.18437389592691666,
+    "recall_destroyed": 0.5,
+    "precision_destroyed": 0.011596548004314994,
+    "damage_f1": 0.034388956686357997,
+    "n": 19990,
+    "intact": 19813,
+    "destroyed": 86
+   },
+   "D4": {
+    "false_alarm_rate": 0.06228233987785797,
+    "recall_destroyed": 0.3488372093023256,
+    "precision_destroyed": 0.023603461841070025,
+    "damage_f1": 0.07899384944833081,
+    "n": 19990,
+    "intact": 19813,
+    "destroyed": 86
+   }
+  },
+  ">35": {
+   "D1": {
+    "false_alarm_rate": 0.7022666666666667,
+    "recall_destroyed": 0.7937853107344632,
+    "precision_destroyed": 0.025383920505871724,
+    "damage_f1": 0.07331718880066625,
+    "n": 15738,
+    "intact": 15000,
+    "destroyed": 354
+   },
+   "D4": {
+    "false_alarm_rate": 0.32066666666666666,
+    "recall_destroyed": 0.5819209039548022,
+    "precision_destroyed": 0.04005444293214078,
+    "damage_f1": 0.04047923751025549,
+    "n": 15738,
+    "intact": 15000,
+    "destroyed": 354
+   }
+  }
+ },
+ "d4_minus_d1": {
+  "false_alarm_rate": {
+   "diff": -0.21568109122630788,
+   "ci": [
+    -0.23170342274008343,
+    -0.19904167573688158
+   ]
+  },
+  "recall_destroyed": {
+   "diff": -0.16566866267465075,
+   "ci": [
+    -0.22121168102584646,
+    -0.11785034006821303
+   ]
+  },
+  "precision_destroyed": {
+   "diff": 0.017661992871619764,
+   "ci": [
+    0.011990224663819415,
+    0.023421004636762416
+   ]
+  },
+  "damage_f1": {
+   "diff": 0.008420597748864944,
+   "ci": [
+    -0.017467061943126746,
+    0.027500186897633283
+   ]
+  }
+ },
+ "d1_threshold_at_d4_fa": {
+  "false_alarm_rate": 0.16151629702080414,
+  "recall_destroyed": 0.38323353293413176,
+  "precision_destroyed": 0.03004224690971679
+ }
+}

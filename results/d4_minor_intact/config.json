@@ -1,0 +1,17 @@
+{
+ "QUICK": false,
+ "RUN": "d4_minor_intact",
+ "DRIVE_DIR": "/content/drive/MyDrive/quake-damage-tr",
+ "MINOR_TO": "intact",
+ "EPOCHS": 20,
+ "TILES_PER_BATCH": 4,
+ "CROPS_PER_TILE": 2,
+ "CROP": 512,
+ "LR": 0.0001,
+ "WEIGHT_DECAY": 0.005,
+ "VAL_TILES": 200,
+ "NUM_WORKERS": 2,
+ "SEED": 42,
+ "DEVICE": "cuda",
+ "REPO": "hannan022/xview2-xbd"
+}
