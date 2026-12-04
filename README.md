@@ -44,6 +44,11 @@ Other findings:
   +0.14 [0.12, 0.17]). At the fine-tuned model's false-alarm rate (10.2%), even a threshold chosen on the
   test half itself lets the zero-shot model find only 28% of destroyed buildings, against 59%
   (`results/calibration/summary.json`, figure 12).
+- **The label convention explains part of the gap (D4).** Training xBD *minor damage* as intact, as
+  BRIGHT labels light damage, cuts zero-shot false alarms from 37.7% to 16.2% without any Turkish label
+  (paired bootstrap −21.6 points [−23.2, −19.9]); destroyed recall falls from 0.70 to 0.54. At the same
+  false-alarm rate the stricter D1 model finds only 38% of destroyed buildings, so D4 is not just more
+  cautious (`results/d4_minor_intact/comparison.json`).
 - **Image angle explains most errors.** Zero-shot false alarms are 2.7% below 25°, 18.4% at 25–35° and
   70.2% above 35° off-nadir. A review rule that defers every tile above 28° would defer 420 of the 501
   destroyed buildings, so it is not a substitute for fine-tuning.
