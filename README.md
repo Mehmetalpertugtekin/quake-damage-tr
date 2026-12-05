@@ -52,6 +52,17 @@ Other findings:
 - **Image angle explains most errors.** Zero-shot false alarms are 2.7% below 25°, 18.4% at 25–35° and
   70.2% above 35° off-nadir. A review rule that defers every tile above 28° would defer 420 of the 501
   destroyed buildings, so it is not a substitute for fine-tuning.
+- **What a field team gets.** Checking buildings in order of the predicted probability of *destroyed*,
+  the first 500 hold 141 destroyed buildings with the fine-tuned model, against 18 zero-shot and 6.4 in
+  random order. If people check the 20% of buildings the fine-tuned model is least sure of, false alarms
+  fall to 3.9% and 80% of destroyed buildings are found (an upper bound: reviewers assumed right). False
+  alarms are highest on buildings under 100 m² (47.9% zero-shot, 9.0% fine-tuned)
+  (`scripts/operational_analysis.py`, `results/operational/`, figures 13–15).
+- **Grad-CAM supports the oblique-view explanation.** For buildings the xBD model calls destroyed in a
+  snow-free 43.6° scene, the centre of its attention is offset from the footprint in one common direction
+  (mean resultant length 0.37, Rayleigh p = 4 × 10⁻¹⁰, 22% of attention inside the footprint); in a 6.0°
+  scene there is no common direction (0.13, p = 0.56). Supporting evidence from one scene per angle, not
+  proof (`scripts/explain_gradcam.py`, `results/explain/`, figure 16).
 
 ![D3: fine-tuning with k local tiles](results/figures/fig8_d3_finetuning.png)
 
@@ -65,8 +76,11 @@ python demo/app.py            # opens http://127.0.0.1:8000
 
 Map of all tiles coloured by image angle or by the share of buildings destroyed (reference or model);
 pick a tile to compare before/after with a slider, run either model (about 3 s per tile on the CPU) and
-compare the verdicts with the reference. Needs the Türkiye tile package and the ONNX models; see
+compare the verdicts with the reference. A team-capacity slider and an 8-step presentation mode
+("Sunum modu", arrow keys) are built in. Needs the Türkiye tile package and the ONNX models; see
 [demo/README.md](demo/README.md).
+
+A Turkish project page with the main results is linked from the QR codes in [docs/qr/](docs/qr/).
 
 ## Reproduce
 
@@ -83,6 +97,7 @@ compare the verdicts with the reference. Needs the Türkiye tile package and the
 | baseline, scene conditions, statistics | `scripts/rule_baseline.py`, `scene_conditions.py`, `alignment_stats*.py`, `consensus_check.py`, `review_rules.py`, `d3_analysis.py` | `results/` |
 | control points | `scripts/fixed_control_points.py` | `results/control_points/` |
 | figures 1–9, figure 10 | `scripts/make_figures.py`, `scripts/error_gallery.py` | `results/figures/` |
+| operational analysis (capacity, size, review), Grad-CAM | `scripts/operational_analysis.py`, `scripts/explain_gradcam.py` | `results/operational/`, `results/explain/`, figures 13–16 |
 | ONNX export, CPU speed | `scripts/export_onnx.py`, `scripts/benchmark_inference.py` | `models/`, `results/benchmark/` |
 
 Every number in the report comes from a file in `results/`. Large per-building tables and model weights
