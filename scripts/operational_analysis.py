@@ -9,7 +9,8 @@
    their verdict replaces the model's. False alarms and destroyed recall against the share reviewed.
 
 Usage: python scripts/operational_analysis.py
-Writes results/operational/{capacity,size,review}.json and figures 13-15 in results/figures/.
+Writes results/operational/{capacity,size,review}.json, capacity_ranking.json (first 2,000 buildings of
+each ranking, for the demo) and figures 13-15 in results/figures/.
 """
 from __future__ import annotations
 
@@ -72,6 +73,24 @@ def capacity():
     ax.set_title(f"Team capacity: destroyed found among the first N buildings (test half, {total} destroyed)", loc="left", fontsize=8.8)
     ax.legend(fontsize=6.8, loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=3)
     fig.savefig(FIG / "fig13_capacity.png"); plt.close(fig)
+    return out
+
+
+def ranking(top=2000):
+    """For the demo's capacity slider: the first `top` buildings of each model's ranking (tile, building,
+    reference destroyed or not), so the slider works without the large per-building CSVs."""
+    out = {}
+    for name in PROB:
+        d = prob_rows(name)
+        rows = [r for r in csv.DictReader(open(R / "calibration" / f"buildings_{name}.csv")) if r["split"] == "test"]
+        order = np.argsort(-d["p"][:, 2], kind="mergesort")[:top]
+        tiles = sorted({d["tile"][i] for i in order})
+        idx = {t: k for k, t in enumerate(tiles)}
+        out[name] = dict(tiles=tiles, rank=[[idx[d["tile"][i]], int(rows[i]["building"]), int(d["gt"][i] == 2),
+                                             round(float(d["p"][i, 2]), 4)] for i in order])
+    d = prob_rows("zero_shot")
+    out["destroyed_total"], out["buildings"] = int((d["gt"] == 2).sum()), len(d["gt"])
+    json.dump(out, open(OUT / "capacity_ranking.json", "w"), separators=(",", ":"))
     return out
 
 
@@ -171,6 +190,7 @@ def review():
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     c = capacity()
+    ranking()
     print("capacity: destroyed found among the first N buildings")
     for k in ["zero_shot", "k200_full", "k200_frozen", "perfect", "random"]:
         print(f"  {k:12s}", "  ".join(f"N={n}:{v}" for n, v in c[k].items()))

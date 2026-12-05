@@ -15,6 +15,16 @@ tiles merge into one marker that shows the share; click it to zoom in to the til
   little snow) by the chosen model's predicted destroyed buildings, with numbered pins on the map, and says
   how many of the reference's destroyed buildings the first 10 tiles hold. Oblique or snowy tiles are listed
   apart as unconfirmed.
+- **Team capacity:** under the ranking, a slider sets how many buildings a team can check (50 to 2,000).
+  The panel shows how many destroyed buildings it finds if it visits the chosen model's most likely
+  destroyed buildings first, against random order and a perfect ranking, and can frame those buildings'
+  tiles on the map. Numbers come from `results/operational/capacity_ranking.json`
+  (`scripts/operational_analysis.py`); the zero-shot and fine-tuned models have it, D4 does not.
+- **Presentation mode:** the "Sunum modu" button in the header starts an 8-step guided tour (overview,
+  zero-shot vs fine-tuned map, team capacity, alignment on tile 602, the snow false alarm on tile 619,
+  the correct detection on tile 918 with all models compared, conclusion). Arrow keys or a presentation
+  clicker (PageUp/PageDown) move between steps, Esc exits. At start the demo runs every model on these
+  three tiles in the background so the tour does not wait for the CPU.
 - **Alignment on/off:** on a tile, shows the post-event image where it was before our alignment (moved back
   by the tile's shift) over the reference outlines, with a blink button and, for test tiles, the xBD
   model's false alarms with and without alignment from notebook 05 (`results/alignment_ablation/per_tile.csv`).
@@ -47,6 +57,7 @@ OpenStreetMap background only appears when online.
 | `results/d1_siamese_r34/turkey_buildings.csv` | notebook 03 (split and the D2 evaluation) |
 | `results/d3_finetune/buildings_k200_full_s0.csv` | notebook 04 (map layer for the fine-tuned model; not in git) |
 | `results/scene_conditions/*.csv` | `scripts/scene_conditions.py` |
+| `results/operational/capacity_ranking.json` | `scripts/operational_analysis.py` (team-capacity slider; optional) |
 
 Results are cached in `demo/cache/` (not in git), so a tile already run during rehearsal opens instantly.
 Delete that folder to show the live run again.

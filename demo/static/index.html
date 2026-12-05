@@ -18,6 +18,7 @@
     <button type="button" class="seg" data-filter="test" aria-pressed="false" data-i18n="testOnly"></button>
     <label class="find"><span data-i18n="model"></span> <select id="model"></select></label>
     <label class="find"><span data-i18n="tile"></span> <input id="find" type="number" min="0" max="1200" inputmode="numeric" data-i18n-placeholder="tilePlaceholder"></label>
+    <button type="button" id="tour-start" class="seg tour-btn" data-i18n="tourStart"></button>
     <button type="button" id="lang" class="seg lang"></button>
   </div>
 </header>
@@ -32,11 +33,23 @@
         <label><input type="radio" name="maplayer" value="model"> <span data-i18n="layerModel"></span></label>
       </div>
       <div id="legend-body"></div>
+      <p id="cap-legend" class="cap-legend" hidden><span class="sw sw-cap"></span><span id="cap-legend-text"></span></p>
       <div class="basemap" role="radiogroup" data-i18n-aria="basemap">
         <span class="legend-title" data-i18n="basemap"></span>
         <label><input type="radio" name="basemap" value="post" checked> <span data-i18n="bmPost"></span></label>
         <label><input type="radio" name="basemap" value="pre"> <span data-i18n="bmPre"></span></label>
         <label><input type="radio" name="basemap" value="off"> <span data-i18n="bmOff"></span></label>
+      </div>
+    </div>
+    <div id="tour" class="tour" role="dialog" aria-modal="false" aria-labelledby="tour-title" hidden>
+      <div class="tour-progress"><span id="tour-step"></span><span class="tour-dots" id="tour-dots" aria-hidden="true"></span></div>
+      <h2 id="tour-title"></h2>
+      <p id="tour-text"></p>
+      <div class="tour-nav">
+        <button type="button" id="tour-prev" class="secondary sm" data-i18n="tourPrev"></button>
+        <button type="button" id="tour-next" class="primary" data-i18n="tourNext"></button>
+        <button type="button" id="tour-exit" class="linkish" data-i18n="tourExit"></button>
+        <span class="tour-keys sub" data-i18n="tourKeys"></span>
       </div>
     </div>
   </section>
@@ -51,6 +64,13 @@
         <p id="prio-lead" class="sub"></p>
         <ol id="prio-list" class="prio-list"></ol>
         <p id="prio-eval" class="sub"></p>
+        <div class="cap" id="cap-box">
+          <h4 data-i18n="capTitle"></h4>
+          <label class="cap-row"><span id="cap-n"></span><input id="cap" type="range" min="0" max="8" step="1" value="4" data-i18n-aria="capAria"></label>
+          <div class="cap-bars" id="cap-bars"></div>
+          <p id="cap-text" class="sub"></p>
+          <label class="cap-show"><input type="checkbox" id="cap-map"> <span data-i18n="capShow"></span></label>
+        </div>
         <details id="prio-unrel"><summary id="prio-unrel-sum"></summary><ol id="prio-unrel-list" class="prio-list"></ol></details>
       </section>
       <h3 data-i18n="worthALook"></h3>

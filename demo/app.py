@@ -9,7 +9,8 @@ result next to the BRIGHT reference labels, with a reliability notice for obliqu
 Inputs (all already in the repository folder after the earlier steps):
     data/kaggle/quake-damage-tr-turkey/   tiles.csv + pre/ post/ target/ GeoTIFFs (scripts/package_kaggle.py)
     models/*.onnx                         exported with scripts/export_onnx.py
-    results/...                           split, snow fractions and per-scene false-alarm rates (optional)
+    results/...                           split, snow fractions and per-scene false-alarm rates (optional);
+                                          operational/capacity_ranking.json for the team-capacity slider
 """
 from __future__ import annotations
 
@@ -142,8 +143,27 @@ def build_overview(tiles: dict) -> dict:
     return dict(models=models, reference=reference, summary=summary)
 
 
+# demo model -> probability ranking saved by scripts/operational_analysis.py (D4 has none)
+CAPACITY_MODELS = {"d1_xbd_zero_shot": "zero_shot", "d3_turkey_k200_full": "k200_full"}
+
+
+def build_capacity() -> dict | None:
+    """First 2,000 buildings of each model's ranking by probability of destroyed: [tile, destroyed or not]."""
+    path = RESULTS / "operational" / "capacity_ranking.json"
+    if not path.exists():
+        return None
+    d = json.loads(path.read_text())
+    models = {}
+    for demo, name in CAPACITY_MODELS.items():
+        if name in d:
+            tiles = d[name]["tiles"]
+            models[demo] = [[tiles[r[0]], r[2]] for r in d[name]["rank"]]
+    return dict(models=models, destroyed_total=d["destroyed_total"], buildings=d["buildings"])
+
+
 TILES, BANDS_INFO = build_index()
 OVERVIEW = build_overview(TILES)
+CAPACITY = build_capacity()
 app = FastAPI(title="Kahramanmaraş 2023 damage demo")
 
 
@@ -255,7 +275,7 @@ def predict(tile: str, model: str) -> dict:
 @app.get("/api/meta")
 def meta() -> JSONResponse:
     return JSONResponse(dict(models=list(model_files()), tiles=list(TILES.values()), bands=BANDS_INFO,
-                             overview=OVERVIEW, runtime=f"onnxruntime {ort.__version__}, CPU"))
+                             overview=OVERVIEW, capacity=CAPACITY, runtime=f"onnxruntime {ort.__version__}, CPU"))
 
 
 @app.get("/api/image/{tile}/{kind}.jpg")
@@ -367,8 +387,19 @@ def thumb(tile: str, kind: str) -> Response:
         raise HTTPException(404, "image not found")
 
 
+TOUR_TILES = ("turkey-earthquake_00000602", "turkey-earthquake_00000619", "turkey-earthquake_00000918")   # presentation mode
+
+
 def prewarm() -> None:
-    """Build every basemap thumbnail once, in the background, so the map works offline at once next time."""
+    """In the background: run every model on the presentation-mode tiles, then build every basemap thumbnail
+    once, so the guided tour and the offline map respond at once."""
+    for tile in TOUR_TILES:
+        for model in model_files():
+            if tile in TILES:
+                try:
+                    predict(tile, model)
+                except Exception as e:                  # a missing image must not stop the demo
+                    print(f"prewarm {model} {tile}: {e}")
     n = 0
     for kind in ("post", "pre"):
         for tile in TILES:

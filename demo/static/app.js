@@ -29,22 +29,31 @@ const BASE_ZOOM = 12;              // satellite thumbnails from this zoom on
 let alignOn = true, blinkTimer = null, lastPick = null;
 const CLASS_HEX = ["#2e9e8f", "#e9a23b", "#d2373c"];
 const reliable = (t) => t.band !== "oblique" && (t.snow ?? 0) < 0.1;
+const TILE_BY_ID = new Map();
+let ALL_BOUNDS = null;
+const CAP_STEPS = [50, 100, 200, 300, 500, 750, 1000, 1500, 2000];
+let capLayer = null, capCounts = null;
+let tourIdx = -1, tourToken = 0;
 
 init();
 
 async function init() {
   META = await (await fetch("/api/meta")).json();
+  for (const t of META.tiles) TILE_BY_ID.set(t.id, t);
   applyStatic();
   buildMap();
   buildIntro();
   const sel = $("model");
   fillModels();
   $("lang").addEventListener("click", () => setLang(LANG === "tr" ? "en" : "tr"));
-  sel.addEventListener("change", () => { restyleAll(); renderModelSummary(); renderPriority(); if (current) { showPrediction(); $("cmp").hidden = true; } });
+  sel.addEventListener("change", onModelChange);
   document.querySelectorAll("input[name=maplayer]").forEach((r) => r.addEventListener("change", (e) => { mapLayer = e.target.value; restyleAll(); }));
   $("compare").addEventListener("click", compareAll);
   if (META.models.length < 2) $("compare").hidden = true;
-  restyleAll(); renderModelSummary(); renderPriority();
+  restyleAll(); renderModelSummary(); renderPriority(); renderCapacity();
+  $("cap").addEventListener("input", renderCapacity);
+  $("cap-map").addEventListener("change", renderCapacity);
+  setupTour();
   $("run").addEventListener("click", runModel);
   $("back").addEventListener("click", deselect);
   document.querySelectorAll("[data-align]").forEach((b) => b.addEventListener("click", () => { stopBlink(); setAlign(b.dataset.align === "on"); }));
@@ -66,6 +75,11 @@ async function init() {
   });
   $("find").addEventListener("input", (e) => e.target.setCustomValidity(""));
   setSplit(50);
+}
+
+function onModelChange() {
+  restyleAll(); renderModelSummary(); renderPriority(); renderCapacity();
+  if (current) { showPrediction(); $("cmp").hidden = true; }
 }
 
 function fillModels() {
@@ -95,7 +109,8 @@ function applyStatic() {
 function setLang(l) {
   LANG = l; T = I18N[l];
   try { localStorage.setItem("demo-lang", l); } catch (e) { /* not saved: fine for this session */ }
-  applyStatic(); fillModels(); buildIntro(); restyleAll(); renderModelSummary(); renderPriority();
+  applyStatic(); fillModels(); buildIntro(); restyleAll(); renderModelSummary(); renderPriority(); renderCapacity();
+  if (tourIdx >= 0) renderTourCard();
   if (current) { renderTileText(current); showPrediction(); $("cmp").hidden = true; if (lastPick) pickBuilding(...lastPick); }
 }
 
@@ -117,7 +132,8 @@ function buildMap() {
   groupLayer = L.layerGroup().addTo(map);
   pinLayer = L.layerGroup().addTo(map);
   // keep the bottom-left legend clear of the data
-  map.fitBounds(L.latLngBounds(all.flat()), { paddingTopLeft: [270, 30], paddingBottomRight: [40, 40] });
+  ALL_BOUNDS = L.latLngBounds(all.flat());
+  map.fitBounds(ALL_BOUNDS, { paddingTopLeft: [270, 30], paddingBottomRight: [40, 40] });
   map.whenReady(() => {
     map.on("zoomend", restyleAll); map.on("moveend", updateBasemap);
     restyleAll(); updateBasemap();
@@ -255,11 +271,12 @@ function updatePins() {
 
 function tooltipFor(t) {
   const head = T.tileHead(t.number, num(t.off_nadir, 0), day(t.date));
-  if (mapLayer === "angle") return head;
+  if (mapLayer === "angle") return capCounts && capCounts.get(t.id) ? `${head}<br>${T.capTip(fmt(capCounts.get(t.id)))}` : head;
   const c = tileCounts(t);
   if (!c) return `${head}<br>${T.tileNoData}`;
   const who = mapLayer === "reference" ? T.refShort : modelName($("model").value);
-  return `${head}<br>${T.tileDamage(who, fmt(c[1]), fmt(c[0]))}`;
+  const cap = capCounts && capCounts.get(t.id) ? `<br>${T.capTip(fmt(capCounts.get(t.id)))}` : "";
+  return `${head}<br>${T.tileDamage(who, fmt(c[1]), fmt(c[0]))}${cap}`;
 }
 
 function restyleAll() {
@@ -325,7 +342,7 @@ async function compareAll() {
 
 function setFilter(f) {
   filter = f;
-  document.querySelectorAll(".seg").forEach((b) => b.setAttribute("aria-pressed", b.dataset.filter === f));
+  document.querySelectorAll(".seg[data-filter]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.filter === f));
   for (const t of META.tiles) {
     const r = rects.get(t.id), show = f === "all" || t.split === "test";
     if (show && !map.hasLayer(r)) r.addTo(map);
@@ -561,3 +578,166 @@ function setSplit(v) {
   $("after").style.clipPath = `inset(0 0 0 ${v}%)`;
   $("divider").style.left = `${v}%`;
 }
+
+// ---------------------------------------------------------------- team capacity
+function capacityFor(model, n) {
+  // destroyed buildings found when a team checks the model's n most likely destroyed buildings
+  const rank = META.capacity && META.capacity.models[model];
+  if (!rank) return null;
+  const top = rank.slice(0, n), counts = new Map();
+  let found = 0, unrel = 0;
+  for (const [id, d] of top) {
+    found += d; counts.set(id, (counts.get(id) || 0) + 1);
+    const t = TILE_BY_ID.get(id); if (t && !reliable(t)) unrel += 1;
+  }
+  return { found, unrel, counts };
+}
+
+function renderCapacity() {
+  const box = $("cap-box");
+  if (!META.capacity) { box.hidden = true; drawCapLayer(null, 0); return; }
+  const n = CAP_STEPS[Number($("cap").value)], total = META.capacity.destroyed_total;
+  const perfect = Math.min(n, total), random = (n * total) / META.capacity.buildings;
+  $("cap-n").textContent = T.capN(fmt(n));
+  const c = capacityFor($("model").value, n);
+  $("cap-map").disabled = !c;
+  if (!c) { $("cap-bars").innerHTML = ""; $("cap-text").textContent = T.capNone; drawCapLayer(null, n); return; }
+  const bar = (label, v, cls) => `<div class="cbar"><span class="lab">${label}</span><span class="track"><span class="fill ${cls}" style="width:${(100 * v / perfect).toFixed(1)}%"></span></span><span class="v">${fmt(Math.round(v))}</span></div>`;
+  $("cap-bars").innerHTML = bar(modelName($("model").value), c.found, "m") + bar(T.capRandom, random, "r") + bar(T.capPerfect, perfect, "p");
+  $("cap-text").textContent = T.capText(fmt(n), fmt(c.found), fmt(Math.round(random)), fmt(total), fmt(c.counts.size), fmt(c.unrel));
+  drawCapLayer($("cap-map").checked ? c.counts : null, n);
+}
+
+function drawCapLayer(counts, n) {
+  if (capLayer) { map.removeLayer(capLayer); capLayer = null; }
+  capCounts = counts;
+  $("cap-legend").hidden = !counts;
+  if (!counts) return;
+  $("cap-legend-text").textContent = T.capLegend(fmt(n));
+  capLayer = L.layerGroup();
+  for (const [id, k] of counts) {
+    const t = TILE_BY_ID.get(id);
+    if (t) L.rectangle(t.bounds, { color: "#6a3d9a", weight: k >= 10 ? 3.5 : 2, fill: false, interactive: false }).addTo(capLayer);
+  }
+  capLayer.addTo(map);
+}
+
+// ---------------------------------------------------------------- presentation mode
+const TOUR_TILES = { align: "turkey-earthquake_00000602", snow: "turkey-earthquake_00000619", correct: "turkey-earthquake_00000918" };
+const TOUR_PICKS = { snow: [0.9726, 0.6866], correct: [0.7210, 0.7906] };     // building centres (results/error_gallery/cases.csv)
+const MODEL_ZERO = "d1_xbd_zero_shot", MODEL_FT = "d3_turkey_k200_full";
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const gentle = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
+function setupTour() {
+  $("tour-start").addEventListener("click", () => (tourIdx >= 0 ? exitTour() : goTour(0)));
+  $("tour-prev").addEventListener("click", () => goTour(tourIdx - 1));
+  $("tour-next").addEventListener("click", () => (tourIdx === T.tour.length - 1 ? exitTour() : goTour(tourIdx + 1)));
+  $("tour-exit").addEventListener("click", exitTour);
+  // arrows, PageUp/PageDown (presentation clickers) and Esc, while the tour is open
+  document.addEventListener("keydown", (e) => {
+    if (tourIdx < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (["ArrowRight", "PageDown"].includes(e.key)) { e.preventDefault(); $("tour-next").click(); }
+    else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); if (tourIdx > 0) goTour(tourIdx - 1); }
+    else if (e.key === "Escape") { e.preventDefault(); exitTour(); }
+  }, true);
+}
+
+function tourContext() {
+  const n = 500, t = TILE_BY_ID.get(TOUR_TILES.align);
+  const z = capacityFor(MODEL_ZERO, n), f = capacityFor(MODEL_FT, n);
+  const total = META.capacity ? META.capacity.destroyed_total : 0, all = META.capacity ? META.capacity.buildings : 1;
+  return { tiles: fmt(META.tiles.length), scenes: new Set(META.tiles.map((x) => x.scene)).size, n: fmt(n), zero: z ? fmt(z.found) : "–", full: f ? fmt(f.found) : "–", random: fmt(Math.round((n * total) / all)),
+           px: t ? num(t.shift_px, 0) : "–", m: t ? num(t.shift_px * t.pixel_m, 0) : "–" };
+}
+
+function renderTourCard() {
+  const [title, text] = T.tour[tourIdx], n = T.tour.length;
+  $("tour-step").textContent = T.tourStep(tourIdx + 1, n);
+  $("tour-dots").innerHTML = T.tour.map((_, i) => `<i class="${i === tourIdx ? "on" : i < tourIdx ? "done" : ""}"></i>`).join("");
+  $("tour-title").textContent = typeof title === "function" ? title(tourContext()) : title;
+  $("tour-text").textContent = text(tourContext());
+  $("tour-prev").disabled = tourIdx === 0;
+  $("tour-next").textContent = tourIdx === n - 1 ? T.tourEnd : T.tourNext;
+  $("tour-start").setAttribute("aria-pressed", "true");
+}
+
+function exitTour() {
+  tourIdx = -1; tourToken += 1;
+  $("tour").hidden = true; $("tour-start").setAttribute("aria-pressed", "false");
+  document.body.classList.remove("touring");
+}
+
+async function goTour(i) {
+  if (i < 0 || i >= T.tour.length) return;
+  tourIdx = i; const token = ++tourToken;
+  $("tour").hidden = false; document.body.classList.add("touring");
+  renderTourCard();
+  try { await TOUR_STEPS[i](() => token === tourToken); } catch (e) { console.warn("tour step", i, e); }
+}
+
+function setModel(name) {
+  if (!META.models.includes(name) || $("model").value === name) return;
+  $("model").value = name; onModelChange();
+}
+
+function setMapLayer(v) {
+  const r = document.querySelector(`input[name=maplayer][value=${v}]`);
+  if (r) r.checked = true;
+  mapLayer = v; restyleAll();
+}
+
+function setCapMap(on, n) {
+  if (n) $("cap").value = String(CAP_STEPS.indexOf(n));
+  $("cap-map").checked = on; renderCapacity();
+}
+
+function overview(f, layer, model) {
+  stopBlink(); deselect(); setFilter(f); if (model) setModel(model); setMapLayer(layer); setCapMap(false);
+  map.flyToBounds(ALL_BOUNDS, { paddingTopLeft: [270, 30], paddingBottomRight: [40, 40], duration: 0.8 });
+}
+
+async function ensurePredictions(tile, models) {
+  for (const m of models) if (META.models.includes(m)) await fetch(`/api/predict/${m}/${tile}`, { method: "POST" });
+}
+
+const TOUR_STEPS = [
+  async () => overview("all", "angle", MODEL_ZERO),
+  async () => overview("test", "model", MODEL_ZERO),
+  async () => overview("test", "model", MODEL_FT),
+  async () => {
+    stopBlink(); deselect(); setFilter("test"); setModel(MODEL_FT); setMapLayer("model"); setCapMap(true, 500);
+    // zoom to the tile with the most buildings on the checklist, so the purple frames are visible
+    const top = capCounts && [...capCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+    const t = top && TILE_BY_ID.get(top[0]);
+    if (t) map.flyTo([(t.bounds[0][0] + t.bounds[1][0]) / 2, (t.bounds[0][1] + t.bounds[1][1]) / 2], 14, { duration: 0.8 });
+    $("cap-box").scrollIntoView({ behavior: gentle(), block: "center" });
+  },
+  async (live) => {
+    setCapMap(false); setFilter("all"); setModel(MODEL_ZERO);
+    select(TOUR_TILES.align, true);
+    $("viewer").scrollIntoView({ behavior: gentle(), block: "start" });
+    await wait(900); if (!live()) return;
+    stopBlink(); setAlign(false);
+    await wait(1600); if (!live() || blinkTimer) return;
+    toggleBlink();
+  },
+  async (live) => {
+    stopBlink(); setCapMap(false); setFilter("all");
+    select(TOUR_TILES.snow, true);
+    $("status").textContent = T.runningOne;
+    await ensurePredictions(TOUR_TILES.snow, [MODEL_ZERO, MODEL_FT]); if (!live()) return;
+    await showPrediction(); if (!live()) return;
+    const l = document.querySelector("input[name=layer][value=buildings]"); if (!l.disabled) { l.checked = true; updateOverlay(); }
+    await pickBuilding(...TOUR_PICKS.snow);
+    $("bcard").scrollIntoView({ behavior: gentle(), block: "center" });
+  },
+  async (live) => {
+    stopBlink(); setCapMap(false); setFilter("all"); setModel(MODEL_FT);
+    select(TOUR_TILES.correct, true);
+    await compareAll(); if (!live()) return;
+    await pickBuilding(...TOUR_PICKS.correct);
+    $("cmp").scrollIntoView({ behavior: gentle(), block: "center" });
+  },
+  async () => overview("test", "model", MODEL_FT),
+];
