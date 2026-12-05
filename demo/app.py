@@ -115,6 +115,7 @@ def build_index() -> tuple[dict, dict]:
 EVAL_FILES = {
     "d1_xbd_zero_shot": RESULTS / "d1_siamese_r34" / "turkey_buildings.csv",
     "d3_turkey_k200_full": RESULTS / "d3_finetune" / "buildings_k200_full_s0.csv",
+    "d4_minor_intact": RESULTS / "d4_minor_intact" / "turkey_buildings.csv",
 }
 
 

@@ -120,7 +120,7 @@ const I18N = {
     bmOff: "Kapalı",
     langButton: "EN",
     langLabel: "Switch to English",
-    models: { d1_xbd_zero_shot: "xBD modeli, sıfır-atış", d3_turkey_k200_full: "Türkiye'ye uyarlanmış (200 karo)" },
+    models: { d1_xbd_zero_shot: "xBD modeli, sıfır-atış", d3_turkey_k200_full: "Türkiye'ye uyarlanmış (200 karo)", d4_minor_intact: "xBD modeli, hafif hasar = sağlam (D4)" },
   },
   en: {
     locale: "en-GB",
@@ -241,6 +241,6 @@ const I18N = {
     bmOff: "Off",
     langButton: "TR",
     langLabel: "Türkçeye geç",
-    models: { d1_xbd_zero_shot: "xBD model, zero-shot", d3_turkey_k200_full: "Fine-tuned on Türkiye (200 tiles)" },
+    models: { d1_xbd_zero_shot: "xBD model, zero-shot", d3_turkey_k200_full: "Fine-tuned on Türkiye (200 tiles)", d4_minor_intact: "xBD model, minor damage as intact (D4)" },
   },
 };

@@ -1,11 +1,12 @@
 # Model card: Siamese U-Net for building damage after the 2023 Kahramanmaraş earthquake
 
-Two models are released with this project (as ONNX files in `models/`, not in git):
+Three models are released with this project (as ONNX files in `models/`, not in git):
 
 | file | what it is |
 |---|---|
 | `d1_xbd_zero_shot.onnx` | trained on xBD only (D1); used zero-shot on Türkiye (D2) |
 | `d3_turkey_k200_full.onnx` | the D1 model fine-tuned on 200 local Türkiye tiles, all layers (D3, draw 0) |
+| `d4_minor_intact.onnx` | trained on xBD only, with xBD *minor damage* as intact (D4, the BRIGHT convention); zero-shot false alarms 16.2% |
 
 ## Model
 
