@@ -1,0 +1,20 @@
+{
+ "43.6\u00b0 snow-free": {
+  "buildings": 150,
+  "median_offset_px": 20.25554598021204,
+  "mean_resultant_length": 0.37369954791678467,
+  "rayleigh_z": 20.947702816981387,
+  "rayleigh_p": 3.9298932557759235e-10,
+  "mean_direction_deg": 265.3962876448016,
+  "median_attention_inside_footprint": 0.2209683656692505
+ },
+ "6.0\u00b0 near-vertical": {
+  "buildings": 38,
+  "median_offset_px": 18.43749505497572,
+  "mean_resultant_length": 0.1245013103055652,
+  "rayleigh_z": 0.5890218981765002,
+  "rayleigh_p": 0.5578954182551745,
+  "mean_direction_deg": 256.7977126492297,
+  "median_attention_inside_footprint": 0.35149987041950226
+ }
+}

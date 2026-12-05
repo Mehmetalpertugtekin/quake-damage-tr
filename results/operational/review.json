@@ -1,0 +1,80 @@
+{
+ "zero_shot": {
+  "0%": {
+   "false_alarm_rate": 0.377,
+   "recall_destroyed": 0.7006
+  },
+  "10%": {
+   "false_alarm_rate": 0.3282,
+   "recall_destroyed": 0.7465
+  },
+  "20%": {
+   "false_alarm_rate": 0.2882,
+   "recall_destroyed": 0.8004
+  },
+  "30%": {
+   "false_alarm_rate": 0.2465,
+   "recall_destroyed": 0.8483
+  },
+  "40%": {
+   "false_alarm_rate": 0.2006,
+   "recall_destroyed": 0.8882
+  },
+  "50%": {
+   "false_alarm_rate": 0.1519,
+   "recall_destroyed": 0.9261
+  }
+ },
+ "k200_full": {
+  "0%": {
+   "false_alarm_rate": 0.1021,
+   "recall_destroyed": 0.5928
+  },
+  "10%": {
+   "false_alarm_rate": 0.0677,
+   "recall_destroyed": 0.7026
+  },
+  "20%": {
+   "false_alarm_rate": 0.0385,
+   "recall_destroyed": 0.7984
+  },
+  "30%": {
+   "false_alarm_rate": 0.0097,
+   "recall_destroyed": 0.8583
+  },
+  "40%": {
+   "false_alarm_rate": 0.0017,
+   "recall_destroyed": 0.9022
+  },
+  "50%": {
+   "false_alarm_rate": 0.0003,
+   "recall_destroyed": 0.9381
+  }
+ },
+ "k200_frozen": {
+  "0%": {
+   "false_alarm_rate": 0.0655,
+   "recall_destroyed": 0.5569
+  },
+  "10%": {
+   "false_alarm_rate": 0.0222,
+   "recall_destroyed": 0.6707
+  },
+  "20%": {
+   "false_alarm_rate": 0.0021,
+   "recall_destroyed": 0.7764
+  },
+  "30%": {
+   "false_alarm_rate": 0.0003,
+   "recall_destroyed": 0.8603
+  },
+  "40%": {
+   "false_alarm_rate": 0.0001,
+   "recall_destroyed": 0.9182
+  },
+  "50%": {
+   "false_alarm_rate": 0.0,
+   "recall_destroyed": 0.9501
+  }
+ }
+}
