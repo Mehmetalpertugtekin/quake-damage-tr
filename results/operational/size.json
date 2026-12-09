@@ -2,111 +2,111 @@
  "D1 zero-shot": [
   {
    "bin": "< 100",
-   "intact": 7549,
-   "destroyed": 39,
-   "false_alarm_rate": 0.4788713736918797,
-   "recall_destroyed": 0.6923076923076923
+   "intact": 7868,
+   "destroyed": 40,
+   "false_alarm_rate": 0.472801220132181,
+   "recall_destroyed": 0.7
   },
   {
    "bin": "100\u2013250",
-   "intact": 13710,
-   "destroyed": 106,
-   "false_alarm_rate": 0.34814004376367613,
-   "recall_destroyed": 0.6037735849056604
+   "intact": 14144,
+   "destroyed": 114,
+   "false_alarm_rate": 0.34346719457013575,
+   "recall_destroyed": 0.6140350877192983
   },
   {
    "bin": "250\u2013500",
-   "intact": 8948,
-   "destroyed": 181,
-   "false_alarm_rate": 0.37919088064371925,
-   "recall_destroyed": 0.7348066298342542
+   "intact": 8602,
+   "destroyed": 179,
+   "false_alarm_rate": 0.38456172983027204,
+   "recall_destroyed": 0.7206703910614525
   },
   {
    "bin": "500\u20131,000",
-   "intact": 5158,
-   "destroyed": 140,
-   "false_alarm_rate": 0.3098100038774719,
-   "recall_destroyed": 0.75
+   "intact": 4906,
+   "destroyed": 133,
+   "false_alarm_rate": 0.31104769669792093,
+   "recall_destroyed": 0.7669172932330827
   },
   {
    "bin": "\u2265 1,000",
-   "intact": 2464,
+   "intact": 2309,
    "destroyed": 35,
-   "false_alarm_rate": 0.3612012987012987,
+   "false_alarm_rate": 0.3711563447379818,
    "recall_destroyed": 0.6571428571428571
   }
  ],
  "D4 minor as intact": [
   {
    "bin": "< 100",
-   "intact": 7549,
-   "destroyed": 39,
-   "false_alarm_rate": 0.24294608557424824,
-   "recall_destroyed": 0.4358974358974359
+   "intact": 7868,
+   "destroyed": 40,
+   "false_alarm_rate": 0.23919674631418403,
+   "recall_destroyed": 0.45
   },
   {
    "bin": "100\u2013250",
-   "intact": 13710,
-   "destroyed": 106,
-   "false_alarm_rate": 0.15091174325309992,
-   "recall_destroyed": 0.49056603773584906
+   "intact": 14144,
+   "destroyed": 114,
+   "false_alarm_rate": 0.1479779411764706,
+   "recall_destroyed": 0.49122807017543857
   },
   {
    "bin": "250\u2013500",
-   "intact": 8948,
-   "destroyed": 181,
-   "false_alarm_rate": 0.15411265087170317,
-   "recall_destroyed": 0.5469613259668509
+   "intact": 8602,
+   "destroyed": 179,
+   "false_alarm_rate": 0.15601023017902813,
+   "recall_destroyed": 0.5363128491620112
   },
   {
    "bin": "500\u20131,000",
-   "intact": 5158,
-   "destroyed": 140,
-   "false_alarm_rate": 0.10740597130670802,
-   "recall_destroyed": 0.6
+   "intact": 4906,
+   "destroyed": 133,
+   "false_alarm_rate": 0.10843864655523848,
+   "recall_destroyed": 0.6165413533834586
   },
   {
    "bin": "\u2265 1,000",
-   "intact": 2464,
+   "intact": 2309,
    "destroyed": 35,
-   "false_alarm_rate": 0.1112012987012987,
+   "false_alarm_rate": 0.11303594629709832,
    "recall_destroyed": 0.4857142857142857
   }
  ],
  "D3 fine-tuned, k = 200": [
   {
    "bin": "< 100",
-   "intact": 7549,
-   "destroyed": 39,
-   "false_alarm_rate": 0.0902106239236985,
-   "recall_destroyed": 0.3675213675213675
+   "intact": 7868,
+   "destroyed": 40,
+   "false_alarm_rate": 0.08829012031859007,
+   "recall_destroyed": 0.35833333333333334
   },
   {
    "bin": "100\u2013250",
-   "intact": 13710,
-   "destroyed": 106,
-   "false_alarm_rate": 0.058959397033795276,
-   "recall_destroyed": 0.4150943396226416
+   "intact": 14144,
+   "destroyed": 114,
+   "false_alarm_rate": 0.05797511312217194,
+   "recall_destroyed": 0.4152046783625731
   },
   {
    "bin": "250\u2013500",
-   "intact": 8948,
-   "destroyed": 181,
-   "false_alarm_rate": 0.07018328118015199,
-   "recall_destroyed": 0.583793738489871
+   "intact": 8602,
+   "destroyed": 179,
+   "false_alarm_rate": 0.07188250794388902,
+   "recall_destroyed": 0.5772811918063315
   },
   {
    "bin": "500\u20131,000",
-   "intact": 5158,
-   "destroyed": 140,
-   "false_alarm_rate": 0.053573736590409725,
-   "recall_destroyed": 0.6095238095238096
+   "intact": 4906,
+   "destroyed": 133,
+   "false_alarm_rate": 0.05442315532001631,
+   "recall_destroyed": 0.6340852130325815
   },
   {
    "bin": "\u2265 1,000",
-   "intact": 2464,
+   "intact": 2309,
    "destroyed": 35,
-   "false_alarm_rate": 0.06277056277056277,
+   "false_alarm_rate": 0.0642413743323228,
    "recall_destroyed": 0.42857142857142855
   }
  ]

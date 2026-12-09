@@ -1,0 +1,6 @@
+# only demo/ and the requirements files go into the image; data, models and results are mounted
+*
+!demo/
+!requirements.txt
+demo/cache/
+**/__pycache__/

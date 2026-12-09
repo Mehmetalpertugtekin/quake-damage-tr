@@ -56,7 +56,7 @@ Other findings:
   the first 500 hold 141 destroyed buildings with the fine-tuned model, against 18 zero-shot and 6.4 in
   random order. If people check the 20% of buildings the fine-tuned model is least sure of, false alarms
   fall to 3.9% and 80% of destroyed buildings are found (an upper bound: reviewers assumed right). False
-  alarms are highest on buildings under 100 m² (47.9% zero-shot, 9.0% fine-tuned)
+  alarms are highest on buildings under 100 m² (47.3% zero-shot, 8.8% fine-tuned)
   (`scripts/operational_analysis.py`, `results/operational/`, figures 13–15).
 - **Grad-CAM supports the oblique-view explanation.** For buildings the xBD model calls destroyed in a
   snow-free 43.6° scene, the centre of its attention is offset from the footprint in one common direction
@@ -80,6 +80,16 @@ compare the verdicts with the reference. A team-capacity slider and an 8-step pr
 ("Sunum modu", arrow keys) are built in. Needs the Türkiye tile package and the ONNX models; see
 [demo/README.md](demo/README.md).
 
+Or in a container (Docker Desktop on Windows; data, models and results are mounted, not copied):
+
+```powershell
+docker compose up --build     # http://localhost:8000
+```
+
+**API.** Everything the map does is an HTTP call, documented at <http://127.0.0.1:8000/docs> (Swagger UI,
+works offline) and in [docs/API.md](docs/API.md). `GET /api/buildings/{model}/{tile}.geojson` gives every
+building of a tile with the model's verdict as GeoJSON for QGIS.
+
 A Turkish project page with the main results is linked from the QR codes in [docs/qr/](docs/qr/).
 
 ## Reproduce
@@ -98,6 +108,7 @@ A Turkish project page with the main results is linked from the QR codes in [doc
 | control points | `scripts/fixed_control_points.py` | `results/control_points/` |
 | figures 1–9, figure 10 | `scripts/make_figures.py`, `scripts/error_gallery.py` | `results/figures/` |
 | operational analysis (capacity, size, review), Grad-CAM | `scripts/operational_analysis.py`, `scripts/explain_gradcam.py` | `results/operational/`, `results/explain/`, figures 13–16 |
+| demo image (CI builds it and calls the API) | `Dockerfile`, `docker-compose.yml`, `.github/workflows/docker.yml` | – |
 | ONNX export, CPU speed | `scripts/export_onnx.py`, `scripts/benchmark_inference.py` | `models/`, `results/benchmark/` |
 
 Every number in the report comes from a file in `results/`. Large per-building tables and model weights
@@ -110,7 +121,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt                     # CPU: analysis, demo, tests (pinned versions)
 pip install -r requirements-train.txt               # only for training / ONNX export (GPU)
 pip install -e .
-pytest                                              # 21 unit tests, also run on GitHub Actions
+pytest                                              # 27 tests (21 unit + 6 API), also run on GitHub Actions
 ```
 
 ## Repository layout
@@ -118,7 +129,7 @@ pytest                                              # 21 unit tests, also run on
 ```
 configs/      experiment settings (YAML)
 data/         raw / interim / processed / kaggle  (not in git)
-demo/         offline web demo (FastAPI + Leaflet, ONNX Runtime)
+demo/         offline web demo (FastAPI + Leaflet, ONNX Runtime); Dockerfile at the root
 docs/         notes and assignment material
 models/       ONNX and PyTorch weights (not in git)
 notebooks/    GPU experiments (Colab)

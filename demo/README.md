@@ -45,8 +45,29 @@ pip install -r demo/requirements.txt
 python demo/app.py            # opens http://127.0.0.1:8000 in the browser
 ```
 
-No internet is needed (Leaflet and the Public Sans font are bundled under `demo/static/vendor`); the
-OpenStreetMap background only appears when online.
+No internet is needed (Leaflet, the Public Sans font and Swagger UI are bundled under
+`demo/static/vendor`); the OpenStreetMap background only appears when online.
+
+Other options: `--data`, `--models`, `--results`, `--cache` (or the environment variables `QD_DATA`,
+`QD_MODELS`, `QD_RESULTS`, `QD_CACHE`), `--host`, `--port`, `--no-browser`, `--no-prewarm`.
+
+## Run in Docker
+
+```powershell
+docker compose up --build     # from the repository folder; then open http://localhost:8000
+```
+
+The image (`Dockerfile`, Python 3.11 slim, same pinned packages) holds only the code. `docker-compose.yml`
+mounts `data/kaggle/quake-damage-tr-turkey`, `models` and `results` read-only and shares `demo/cache` with
+the non-Docker demo. The port is bound to this computer only. The container runs as a non-root user and
+has a health check on `/api/health`.
+
+## API
+
+Every action of the map is an HTTP call: interactive docs at <http://127.0.0.1:8000/docs> (offline Swagger
+UI) and a description with examples in [../docs/API.md](../docs/API.md). For example
+`GET /api/buildings/d3_turkey_k200_full/turkey-earthquake_00000918.geojson` returns every building of the
+tile with the model's verdict as GeoJSON, ready for QGIS.
 
 ## What it needs
 

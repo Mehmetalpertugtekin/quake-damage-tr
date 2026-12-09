@@ -1,0 +1,18 @@
+# docker compose up --build   ->   http://localhost:8000   (API docs: http://localhost:8000/docs)
+#
+# Folders on the left are this repository's; change them if your data lives elsewhere.
+# demo/cache is shared with the non-Docker demo, so model runs and basemap thumbnails are reused.
+services:
+  demo:
+    build: .
+    image: quake-damage-tr-demo:1.1.0
+    ports:
+      - "127.0.0.1:8000:8000"          # reachable from this computer only
+    volumes:
+      - ./data/kaggle/quake-damage-tr-turkey:/data:ro
+      - ./models:/models:ro
+      - ./results:/results:ro
+      - ./demo/cache:/cache
+    # environment:
+    #   QD_PORT: "8000"
+    restart: unless-stopped

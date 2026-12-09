@@ -1,0 +1,36 @@
+name: docker
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the demo image
+        run: docker build -t quake-damage-tr-demo:ci .
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: One-tile fixture (no real data in CI)
+        run: |
+          pip install numpy==2.4.6 rasterio==1.4.4
+          python tests/demo_fixture.py /tmp/fx
+          chmod -R a+rwX /tmp/fx
+      - name: Run the container and call the API
+        run: |
+          docker run -d --name demo -p 8000:8000 \
+            -v /tmp/fx/data:/data:ro -v /tmp/fx/models:/models:ro \
+            -v /tmp/fx/results:/results:ro -v /tmp/fx/cache:/cache \
+            quake-damage-tr-demo:ci
+          for i in $(seq 1 30); do curl -sf localhost:8000/api/health >/dev/null && break; sleep 2; done
+          curl -sf localhost:8000/api/health | python -c "import json,sys; d=json.load(sys.stdin); print(d); assert d['ok'] and d['tiles'] == 1"
+          curl -sf -X POST localhost:8000/api/predict/dummy_siamese/turkey-earthquake_00000001 | python -c "import json,sys; d=json.load(sys.stdin); print(d); assert d['buildings'] == 2"
+          curl -sf localhost:8000/api/buildings/dummy_siamese/turkey-earthquake_00000001.geojson | python -c "import json,sys; assert len(json.load(sys.stdin)['features']) == 2"
+          curl -sf localhost:8000/docs | grep -q swagger-ui-bundle.js
+          echo "health: $(docker inspect --format '{{.State.Health.Status}}' demo)"
+      - name: Container log
+        if: always()
+        run: docker logs demo || true

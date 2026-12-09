@@ -4,7 +4,7 @@
 1. capacity: a team can inspect N buildings; if it visits the N buildings with the highest predicted
    probability of *destroyed*, how many destroyed buildings does it find? (notebook 06 probabilities)
 2. size: are false alarms and missed collapses tied to footprint area? (D1, D4 and D3 votes; D3 as the
-   mean of its 3 draws; area in m² from each tile's pixel size)
+   mean of its 3 draws; area in m² from each tile's pixel size in its label GeoTIFF; needs the tile package)
 3. review: people check the buildings the model is least sure of (1 - probability of its own verdict);
    their verdict replaces the model's. False alarms and destroyed recall against the share reviewed.
 
@@ -95,9 +95,13 @@ def ranking(top=2000):
 
 
 def pixel_m():
+    """Pixel size in metres from each label GeoTIFF's own grid (UTM). An earlier version derived it from the
+    lat/lon bounding box in tiles.csv, which is 1-3% too large because the UTM tile is rotated in lat/lon."""
+    import rasterio
     out = {}
     for r in csv.DictReader(open(DATA / "tiles.csv")):
-        out[r["tile"]] = (float(r["north"]) - float(r["south"])) * 111_320 / 1024
+        with rasterio.open(DATA / "target" / f"{r['tile']}_building_damage.tif") as s:
+            out[r["tile"]] = abs(s.transform.a)
     return out
 
 

@@ -4,7 +4,11 @@ Runs the trained Siamese U-Net (ONNX, CPU) on BRIGHT pre-event / Maxar post-even
 result next to the BRIGHT reference labels, with a reliability notice for oblique or snowy images.
 
     pip install -r demo/requirements.txt
-    python demo/app.py                    # opens http://127.0.0.1:8000
+    python demo/app.py                    # opens http://127.0.0.1:8000, API docs at /docs
+    docker compose up                     # the same in a container (see Dockerfile)
+
+Every folder can also be set with an environment variable (QD_DATA, QD_MODELS, QD_RESULTS, QD_CACHE);
+the container uses them.
 
 Inputs (all already in the repository folder after the earlier steps):
     data/kaggle/quake-damage-tr-turkey/   tiles.csv + pre/ post/ target/ GeoTIFFs (scripts/package_kaggle.py)
@@ -18,6 +22,7 @@ import argparse
 import csv
 import io
 import json
+import os
 import threading
 import time
 import webbrowser
@@ -29,9 +34,12 @@ import numpy as np
 import onnxruntime as ort
 import rasterio
 import rasterio.errors
+import rasterio.features
+import rasterio.warp
 import uvicorn
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from scipy import ndimage
@@ -43,12 +51,15 @@ STD = np.array([0.229, 0.224, 0.225], np.float32) * 255
 CLASS_RGB = {1: (46, 158, 143), 2: (233, 162, 59), 3: (210, 55, 60)}      # intact, damaged, destroyed
 BANDS = (("clear", 0, 28), ("mixed", 28, 35), ("oblique", 35, 90))        # off-nadir bands of the analysis
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--data", default=str(ROOT / "data" / "kaggle" / "quake-damage-tr-turkey"))
-ap.add_argument("--models", default=str(ROOT / "models"))
-ap.add_argument("--results", default=str(ROOT / "results"))
-ap.add_argument("--cache", default=str(DEMO / "cache"))
-ap.add_argument("--port", type=int, default=8000)
+VERSION = "1.1.0"
+env = os.environ.get
+ap = argparse.ArgumentParser(description="Offline building-damage demo (FastAPI + ONNX Runtime, CPU).")
+ap.add_argument("--data", default=env("QD_DATA", str(ROOT / "data" / "kaggle" / "quake-damage-tr-turkey")))
+ap.add_argument("--models", default=env("QD_MODELS", str(ROOT / "models")))
+ap.add_argument("--results", default=env("QD_RESULTS", str(ROOT / "results")))
+ap.add_argument("--cache", default=env("QD_CACHE", str(DEMO / "cache")))
+ap.add_argument("--host", default=env("QD_HOST", "127.0.0.1"), help="0.0.0.0 inside a container")
+ap.add_argument("--port", type=int, default=int(env("QD_PORT", "8000")))
 ap.add_argument("--no-browser", action="store_true")
 ap.add_argument("--no-prewarm", action="store_true", help="do not build the offline basemap thumbnails in the background")
 ARGS, _ = ap.parse_known_args()
@@ -89,7 +100,7 @@ def build_index() -> tuple[dict, dict]:
             snow=snow.get(t), split=split.get(t, "unused"), align=r["align_source"],
             shift_px=round(float(np.hypot(float(r["dy"]), float(r["dx"]))), 1),
             dy=round(float(r["dy"]), 2), dx=round(float(r["dx"]), 2),
-            pixel_m=round((north - south) * 111_320 / 1024, 3),          # tile height / 1024 px
+            pixel_m=round((north - south) * 111_320 / 1024, 3),          # approximate, for shifts in m; areas use pixel_area()
             ablation=ablation.get(t) or None,
             reference={k: int(float(r[f"px_{k}"])) for k in ("intact", "damaged", "destroyed")},
             d2=None if cm is None else dict(buildings=int(cm.sum()), intact=int(cm[0].sum()), false_alarms=int(cm[0, 2]),
@@ -164,7 +175,27 @@ def build_capacity() -> dict | None:
 TILES, BANDS_INFO = build_index()
 OVERVIEW = build_overview(TILES)
 CAPACITY = build_capacity()
-app = FastAPI(title="Kahramanmaraş 2023 damage demo")
+TAGS = [
+    dict(name="status", description="Is the demo up, and what data and models does it see?"),
+    dict(name="tiles", description="Tile index, images and reference labels (BRIGHT, Maxar Open Data)."),
+    dict(name="models", description="Run a model on a tile (ONNX Runtime, CPU, a few seconds) and read its results."),
+    dict(name="buildings", description="Building-level verdicts, also as GeoJSON for QGIS or Google Earth."),
+]
+app = FastAPI(
+    title="Kahramanmaraş 2023 building-damage demo",
+    version=VERSION,
+    description=(
+        "Offline API behind the demo of the CEN 455 graduation project *Post-earthquake building damage "
+        "assessment from satellite images, adapted to Türkiye* (Mehmet Alper TUĞTEKİN).\n\n"
+        "A Siamese U-Net compares a pre-event and a post-event image of a 1024 × 1024 px tile (about 330 m) "
+        "and labels every building intact, damaged or destroyed. Tiles are named like "
+        "`turkey-earthquake_00000918`; model names are the ONNX files in `models/` "
+        "(e.g. `d1_xbd_zero_shot`, `d3_turkey_k200_full`).\n\n"
+        "Research prototype: every *destroyed* call should be checked by a person. Imagery: Maxar Open Data "
+        "(CC BY-NC 4.0); labels: BRIGHT (CC BY-NC 4.0)."),
+    openapi_tags=TAGS, docs_url=None, redoc_url=None,
+    license_info=dict(name="Code: MIT; data and models: non-commercial (see DATA_LICENSES.md)"),
+)
 
 
 def tile_or_404(tile: str) -> dict:
@@ -184,6 +215,13 @@ def read_rgb(tile: str, kind: str) -> np.ndarray:
 def read_reference(tile: str) -> np.ndarray:
     with rasterio.open(DATA / "target" / f"{tile}_building_damage.tif") as s:
         return s.read(1)
+
+
+@lru_cache(maxsize=None)
+def pixel_area(tile: str) -> float:
+    """Area of one pixel in m², from the label GeoTIFF's own grid (UTM metres for the BRIGHT tiles)."""
+    with rasterio.open(DATA / "target" / f"{tile}_building_damage.tif") as s:
+        return abs(s.transform.a * s.transform.e) if s.crs and s.crs.is_projected else tile_or_404(tile)["pixel_m"] ** 2
 
 
 @lru_cache(maxsize=32)
@@ -272,14 +310,26 @@ def predict(tile: str, model: str) -> dict:
 
 
 # ---------------------------------------------------------------- API
-@app.get("/api/meta")
+@app.get("/api/health", tags=["status"], summary="Health check")
+def health() -> dict:
+    """Used by the container's health check. `ok` is true when tiles and at least one model were found."""
+    models = list(model_files())
+    return dict(ok=bool(TILES) and bool(models), version=VERSION, tiles=len(TILES), models=models,
+                runtime=f"onnxruntime {ort.__version__}, CPU")
+
+
+@app.get("/api/meta", tags=["tiles"], summary="Everything the map needs at start-up")
 def meta() -> JSONResponse:
+    """Models, every tile (bounds, scene, viewing angle, snow, split, alignment shift, reference pixel counts,
+    evaluation counts), the reliability bands, the damage overview per model and the team-capacity ranking."""
     return JSONResponse(dict(models=list(model_files()), tiles=list(TILES.values()), bands=BANDS_INFO,
                              overview=OVERVIEW, capacity=CAPACITY, runtime=f"onnxruntime {ort.__version__}, CPU"))
 
 
-@app.get("/api/image/{tile}/{kind}.jpg")
+@app.get("/api/image/{tile}/{kind}.jpg", tags=["tiles"], summary="Pre- or post-event image of a tile (JPEG)",
+         response_class=FileResponse)
 def image(tile: str, kind: str) -> Response:
+    """`kind` is `pre` or `post`. The post-event image is already aligned to the pre-event grid."""
     tile_or_404(tile)
     if kind not in ("pre", "post"):
         raise HTTPException(404, "kind must be pre or post")
@@ -290,8 +340,10 @@ def image(tile: str, kind: str) -> Response:
     return FileResponse(path, media_type="image/jpeg")
 
 
-@app.get("/api/reference/{tile}.png")
+@app.get("/api/reference/{tile}.png", tags=["tiles"], summary="Reference damage labels of a tile (PNG)",
+         response_class=FileResponse)
 def reference(tile: str) -> Response:
+    """Transparent PNG: teal intact, orange damaged, red destroyed (BRIGHT labels)."""
     tile_or_404(tile)
     path = CACHE / "reference" / f"{tile}.png"
     if not path.exists():
@@ -300,8 +352,9 @@ def reference(tile: str) -> Response:
     return FileResponse(path, media_type="image/png")
 
 
-@app.get("/api/prediction/{model}/{tile}")
+@app.get("/api/prediction/{model}/{tile}", tags=["models"], summary="Saved result of a model on a tile")
 def cached_prediction(model: str, tile: str) -> JSONResponse:
+    """The summary saved by an earlier run, or `null` if the model has not been run on this tile yet."""
     tile_or_404(tile)
     meta_path = CACHE / model / f"{tile}.json"
     if not meta_path.exists():
@@ -310,8 +363,11 @@ def cached_prediction(model: str, tile: str) -> JSONResponse:
     return JSONResponse(res)
 
 
-@app.post("/api/predict/{model}/{tile}")
+@app.post("/api/predict/{model}/{tile}", tags=["models"], summary="Run a model on a tile")
 def run_prediction(model: str, tile: str) -> JSONResponse:
+    """Runs the model (or returns the saved run) and gives the building-level confusion matrix against the
+    reference (rows reference, columns model; intact, damaged, destroyed), false alarms, destroyed buildings
+    found and the inference time in seconds."""
     tile_or_404(tile)
     if model not in model_files():
         raise HTTPException(404, f"model {model} not found in {MODELS}")
@@ -319,8 +375,9 @@ def run_prediction(model: str, tile: str) -> JSONResponse:
     return JSONResponse(res)
 
 
-@app.get("/api/building/{tile}")
-def building(tile: str, x: float, y: float) -> JSONResponse:
+@app.get("/api/building/{tile}", tags=["buildings"], summary="The building at a point of a tile")
+def building(tile: str, x: float = Query(..., ge=0, le=1, description="column, as a fraction of the tile width"),
+             y: float = Query(..., ge=0, le=1, description="row, as a fraction of the tile height")) -> JSONResponse:
     """The reference building at (x, y) (fractions of the tile, 0-1), or the nearest one within 12 px,
     with every model's probabilities for it (models already run on this tile)."""
     t = tile_or_404(tile)
@@ -348,11 +405,12 @@ def building(tile: str, x: float, y: float) -> JSONResponse:
             res = predict(tile, name)
         models[name] = res["per_building"][k - 1]
     return JSONResponse(dict(building=k, of=len(objects), reference=ref_class,
-                             area_m2=round(float(m.sum()) * t["pixel_m"] ** 2),
+                             area_m2=round(float(m.sum()) * pixel_area(tile)),
                              box=[sl[0].start / h, sl[1].start / w, sl[0].stop / h, sl[1].stop / w], models=models))
 
 
-@app.get("/api/outline/{tile}.png")
+@app.get("/api/outline/{tile}.png", tags=["tiles"], summary="Building outlines of a tile (PNG)",
+         response_class=FileResponse)
 def outline(tile: str) -> Response:
     """Reference footprint outlines in white, to see whether the post-event image sits on them."""
     tile_or_404(tile)
@@ -375,7 +433,8 @@ def thumbnail(tile: str, kind: str) -> Path:
     return path
 
 
-@app.get("/api/thumb/{tile}/{kind}.jpg")
+@app.get("/api/thumb/{tile}/{kind}.jpg", tags=["tiles"], summary="256 px copy of a tile image (JPEG)",
+         response_class=FileResponse)
 def thumb(tile: str, kind: str) -> Response:
     """Small copy of a tile's image: the offline satellite basemap of the map."""
     tile_or_404(tile)
@@ -413,8 +472,10 @@ def prewarm() -> None:
         print(f"basemap: {n} thumbnails ready")
 
 
-@app.get("/api/overlay/{model}/{tile}/{layer}.png")
+@app.get("/api/overlay/{model}/{tile}/{layer}.png", tags=["models"], summary="A model's result as a map layer (PNG)",
+         response_class=FileResponse)
 def overlay(model: str, tile: str, layer: str) -> Response:
+    """`layer` is `pixels` (class of every pixel) or `buildings` (one class per footprint). Run the model first."""
     tile_or_404(tile)
     path = CACHE / model / f"{tile}_{layer}.png"
     if layer not in ("pixels", "buildings") or not path.exists():
@@ -422,7 +483,64 @@ def overlay(model: str, tile: str, layer: str) -> Response:
     return FileResponse(path, media_type="image/png")
 
 
-@app.get("/")
+CLASS_NAMES = ("intact", "damaged", "destroyed")
+
+
+@lru_cache(maxsize=16)
+def footprints(tile: str) -> list:
+    """Reference footprints as lon/lat polygons (EPSG:4326), traced in the label GeoTIFF's own grid
+    (UTM for the BRIGHT tiles) and then reprojected."""
+    comp, objects = components(tile)
+    with rasterio.open(DATA / "target" / f"{tile}_building_damage.tif") as s:
+        tr, crs = s.transform, s.crs
+    polys = {}
+    for geom, k in rasterio.features.shapes(comp.astype(np.int32), mask=comp > 0, transform=tr, connectivity=4):
+        k = int(k)
+        if k not in polys or len(geom["coordinates"][0]) > len(polys[k]["coordinates"][0]):
+            polys[k] = geom                     # a footprint touching itself only at a corner keeps its larger part
+    if crs is not None and crs.to_epsg() != 4326:
+        polys = {k: rasterio.warp.transform_geom(crs, "EPSG:4326", g, precision=7) for k, g in polys.items()}
+    return [polys.get(k) for k in range(1, len(objects) + 1)]
+
+
+@app.get("/api/buildings/{model}/{tile}.geojson", tags=["buildings"], summary="Every building of a tile as GeoJSON")
+def buildings_geojson(model: str, tile: str) -> JSONResponse:
+    """One polygon per reference footprint (lon/lat, EPSG:4326) with the model's verdict, its probabilities
+    for intact / damaged / destroyed, the reference class and the area in m². Runs the model if needed.
+    Opens directly in QGIS or geojson.io; meant for planning field visits, not as a final damage map."""
+    t = tile_or_404(tile)
+    if model not in model_files():
+        raise HTTPException(404, f"model {model} not found in {MODELS}")
+    res = predict(tile, model)
+    comp, objects = components(tile)
+    ref = read_reference(tile)
+    feats = []
+    for k, (geom, sl) in enumerate(zip(footprints(tile), objects), 1):
+        if geom is None:
+            continue
+        m = comp[sl] == k
+        pi, pd, px, cls = res["per_building"][k - 1]
+        feats.append(dict(type="Feature", geometry=geom, properties=dict(
+            tile=tile, building=k, model=model, verdict=CLASS_NAMES[cls],
+            p_intact=pi, p_damaged=pd, p_destroyed=px,
+            reference=CLASS_NAMES[int(np.bincount(ref[sl][m], minlength=4)[1:4].argmax())],
+            area_m2=round(float(m.sum()) * pixel_area(tile)), scene=t["scene"], off_nadir=t["off_nadir"],
+            reliable=t["band"] != "oblique" and (t["snow"] or 0) < 0.1)))
+    return JSONResponse(dict(type="FeatureCollection", name=f"{tile}_{model}", features=feats),
+                        media_type="application/geo+json",
+                        headers={"Content-Disposition": f'inline; filename="{tile}_{model}.geojson"'})
+
+
+@app.get("/docs", include_in_schema=False)
+def docs() -> HTMLResponse:
+    """Swagger UI served from the demo's own files, so the API docs work without internet."""
+    return get_swagger_ui_html(openapi_url=app.openapi_url, title=f"{app.title} – API",
+                               swagger_js_url="/static/vendor/swagger-ui/swagger-ui-bundle.js",
+                               swagger_css_url="/static/vendor/swagger-ui/swagger-ui.css",
+                               swagger_favicon_url="/static/vendor/swagger-ui/favicon-32x32.png")
+
+
+@app.get("/", include_in_schema=False)
 def index() -> Response:
     return FileResponse(DEMO / "static" / "index.html")
 
@@ -432,9 +550,9 @@ app.mount("/static", StaticFiles(directory=DEMO / "static"), name="static")
 if __name__ == "__main__":
     url = f"http://127.0.0.1:{ARGS.port}"
     print(f"{len(TILES)} tiles, models: {', '.join(model_files()) or 'none - export one to models/*.onnx'}")
-    print(f"open {url}  (Ctrl+C to stop)")
+    print(f"open {url}  (API docs: {url}/docs; Ctrl+C to stop)")
     if not ARGS.no_browser:
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
     if not ARGS.no_prewarm:
         threading.Thread(target=prewarm, daemon=True).start()
-    uvicorn.run(app, host="127.0.0.1", port=ARGS.port, log_level="warning")
+    uvicorn.run(app, host=ARGS.host, port=ARGS.port, log_level="warning")
