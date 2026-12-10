@@ -51,7 +51,7 @@ STD = np.array([0.229, 0.224, 0.225], np.float32) * 255
 CLASS_RGB = {1: (46, 158, 143), 2: (233, 162, 59), 3: (210, 55, 60)}      # intact, damaged, destroyed
 BANDS = (("clear", 0, 28), ("mixed", 28, 35), ("oblique", 35, 90))        # off-nadir bands of the analysis
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 env = os.environ.get
 ap = argparse.ArgumentParser(description="Offline building-damage demo (FastAPI + ONNX Runtime, CPU).")
 ap.add_argument("--data", default=env("QD_DATA", str(ROOT / "data" / "kaggle" / "quake-damage-tr-turkey")))
@@ -171,6 +171,92 @@ def build_capacity() -> dict | None:
             models[demo] = [[tiles[r[0]], r[2]] for r in d[name]["rank"]]
     return dict(models=models, destroyed_total=d["destroyed_total"], buildings=d["buildings"])
 
+
+def _json(path: Path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def _csv(path: Path) -> list[dict]:
+    try:
+        with open(path, newline="") as f:
+            return list(csv.DictReader(f))
+    except OSError:
+        return []
+
+
+def _f(x):
+    try:
+        v = float(x)
+        return None if v != v else round(v, 5)            # NaN -> null
+    except (TypeError, ValueError):
+        return None
+
+
+def build_results() -> dict:
+    """The numbers behind the Results and Method pages, read from results/ (each block is optional)."""
+    out: dict = {}
+    d3 = {(r["k"], r["mode"]): r for r in _csv(RESULTS / "d3_finetune" / "summary.csv")}
+    d4 = _json(RESULTS / "d4_minor_intact" / "comparison.json")
+    xbd = {r.get("event"): r for r in _csv(RESULTS / "d1_siamese_r34" / "test_xbd.csv")}
+    if d3:
+        def row(key, r, draws):
+            return dict(key=key, draws=draws, xview2=_f(r["px_xview2_mean"]),
+                        fa=_f(r["false_alarm_rate_mean"]), fa_sd=_f(r["false_alarm_rate_std"]),
+                        recall=_f(r["bld_recall_destroyed_mean"]), recall_sd=_f(r["bld_recall_destroyed_std"]),
+                        precision=_f(r["bld_precision_destroyed_mean"]),
+                        f1=_f(r["bld_f1_dmg_mean"]), f1_sd=_f(r["bld_f1_dmg_std"]))
+        models = []
+        if ("0", "zero-shot") in d3:
+            models.append(row("d1", d3[("0", "zero-shot")], 1))
+        if d4:
+            o = d4["overall"]["D4"]
+            models.append(dict(key="d4", draws=1, xview2=None, fa=_f(o["false_alarm_rate"]), fa_sd=0,
+                               recall=_f(o["recall_destroyed"]), recall_sd=0, precision=_f(o["precision_destroyed"]),
+                               f1=_f(o["damage_f1"]), f1_sd=0))
+        for mode in ("frozen", "full"):
+            if ("200", mode) in d3:
+                models.append(row(f"d3_{mode}", d3[("200", mode)], int(d3[("200", mode)]["draws"])))
+        out["models"] = models
+        out["k_curve"] = [dict(k=int(k), mode=m, fa=_f(r["false_alarm_rate_mean"]), fa_sd=_f(r["false_alarm_rate_std"]),
+                               recall=_f(r["bld_recall_destroyed_mean"]), recall_sd=_f(r["bld_recall_destroyed_std"]),
+                               f1=_f(r["bld_f1_dmg_mean"]), f1_sd=_f(r["bld_f1_dmg_std"]))
+                          for (k, m), r in d3.items()]
+    if "ALL" in xbd:
+        out["xbd_xview2"] = _f(xbd["ALL"]["xview2"])
+    snow = {r["scene"]: r for r in _csv(RESULTS / "scene_conditions" / "scenes.csv") if r["split"] == "test"}
+    per = _csv(RESULTS / "d3_finetune" / "per_scene.csv")
+    if per:
+        out["scenes"] = [dict(scene=r["scene"], off_nadir=_f(r["off_nadir"]), intact=int(r["intact"]),
+                              destroyed=int(r["destroyed"]), zero_fa=_f(r["zero-shot FA"]), zero_recall=_f(r["zero-shot R"]),
+                              ft_fa=_f(r["k200 full FA"]), ft_recall=_f(r["k200 full R"]),
+                              date=snow.get(r["scene"], {}).get("post_date"), snow=_f(snow.get(r["scene"], {}).get("mean_snow")))
+                         for r in per]
+    for name in ("capacity", "review", "size"):
+        v = _json(RESULTS / "operational" / f"{name}.json")
+        if v is not None:
+            out[name] = v
+    b = _json(RESULTS / "alignment_ablation" / "bootstrap.json")
+    if b:
+        a = b["all tiles"]
+        out["alignment"] = dict(conditions={k: a["conditions"][k] for k in ("none", "scene_median", "ours") if k in a["conditions"]},
+                                diff=a["differences"].get("ours - none"))
+    rb = _json(RESULTS / "rule_baseline" / "results.json")
+    if rb:
+        out["rules"] = {k: dict(fa=_f(v.get("false_alarm_rate")), recall=_f(v.get("recall_destroyed")), f1=_f(v.get("f1_dmg")))
+                        for k, v in rb.items()}
+    cal = _json(RESULTS / "calibration" / "summary.json")
+    if cal:
+        out["roc_auc"] = {k.split("/")[0]: _f(v) for k, v in cal.items() if k.endswith("/roc_auc")}
+    g = _json(RESULTS / "explain" / "offsets.json")
+    if g:
+        out["gradcam"] = g
+    return out
+
+
+FIGURES = {"gradcam": "fig16_gradcam.png", "pipeline": "fig11_pipeline.png", "gallery": "fig10_error_gallery.png"}
 
 TILES, BANDS_INFO = build_index()
 OVERVIEW = build_overview(TILES)
@@ -324,6 +410,23 @@ def meta() -> JSONResponse:
     evaluation counts), the reliability bands, the damage overview per model and the team-capacity ranking."""
     return JSONResponse(dict(models=list(model_files()), tiles=list(TILES.values()), bands=BANDS_INFO,
                              overview=OVERVIEW, capacity=CAPACITY, runtime=f"onnxruntime {ort.__version__}, CPU"))
+
+
+@app.get("/api/results", tags=["status"], summary="Evaluation results for the Results page")
+def results() -> dict:
+    """Model comparison on the Türkiye test half, fine-tuning curve, per-scene false alarms, team capacity,
+    human review, building size, alignment effect, rule baseline, ROC-AUC and the Grad-CAM offset test,
+    read from `results/`. Blocks whose files are missing are left out."""
+    return build_results()
+
+
+@app.get("/api/figure/{name}.png", tags=["status"], summary="A report figure (PNG)", response_class=FileResponse)
+def figure(name: str) -> Response:
+    """`name` is one of `gradcam`, `pipeline`, `gallery`."""
+    path = RESULTS / "figures" / FIGURES.get(name, "-")
+    if name not in FIGURES or not path.exists():
+        raise HTTPException(404, f"figure {name} not found")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "max-age=3600"})
 
 
 @app.get("/api/image/{tile}/{kind}.jpg", tags=["tiles"], summary="Pre- or post-event image of a tile (JPEG)",

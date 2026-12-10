@@ -5,7 +5,7 @@
 services:
   demo:
     build: .
-    image: quake-damage-tr-demo:1.1.0
+    image: quake-damage-tr-demo:1.2.0
     ports:
       - "127.0.0.1:8000:8000"          # reachable from this computer only
     volumes:

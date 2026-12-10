@@ -83,3 +83,18 @@ def test_offline_api_docs(client):
     spec = client.get("/openapi.json").json()
     assert {t["name"] for t in spec["tags"]} == {"status", "tiles", "models", "buildings"}
     assert "/api/buildings/{model}/{tile}.geojson" in spec["paths"]
+
+
+def test_results_and_figures(client):
+    r = client.get("/api/results")
+    assert r.status_code == 200 and isinstance(r.json(), dict)       # the fixture has no result files: no blocks
+    assert client.get("/api/figure/gradcam.png").status_code == 404
+    assert client.get("/api/figure/secret.png").status_code == 404
+
+
+def test_pages_are_served(client):
+    html = client.get("/").text
+    for view in ("view-home", "view-map", "view-results", "view-method", "view-about"):
+        assert f'id="{view}"' in html
+    for js in ("app.js", "pages.js", "i18n.js", "i18n_pages.js"):
+        assert client.get(f"/static/{js}").status_code == 200

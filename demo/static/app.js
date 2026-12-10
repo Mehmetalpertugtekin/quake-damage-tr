@@ -8,14 +8,16 @@ const num = (x, d) => x.toLocaleString(T.locale, { minimumFractionDigits: d, max
 const pct = (x) => { const v = num(x * 100, x < 0.1 ? 1 : 0); return LANG === "tr" ? `%${v}` : `${v}%`; };
 const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, { day: "numeric", month: "short", year: "numeric" });
 const modelName = (m) => T.models[m] || m;
+// dark theme: the colours here match the tokens in style.css
+const BAND_HEX = { clear: "#4aa3ff", mixed: "#8ea4c0", oblique: "#5f7083" };
 const BAND_STYLE = {
-  clear:   { color: "#1f5fad", fillColor: "#1f5fad", fillOpacity: 0.40, weight: 1.2 },
-  mixed:   { color: "#7d98bb", fillColor: "#7d98bb", fillOpacity: 0.30, weight: 1.2 },
-  oblique: { color: "#97a8ba", fillColor: "#b6c3d1", fillOpacity: 0.28, weight: 1.2, dashArray: "3 3" },
+  clear:   { color: BAND_HEX.clear, fillColor: BAND_HEX.clear, fillOpacity: 0.32, weight: 1.2 },
+  mixed:   { color: BAND_HEX.mixed, fillColor: BAND_HEX.mixed, fillOpacity: 0.24, weight: 1.2 },
+  oblique: { color: BAND_HEX.oblique, fillColor: BAND_HEX.oblique, fillOpacity: 0.16, weight: 1.2, dashArray: "3 3" },
 };
-// share of a tile's buildings called destroyed: one red hue, light to dark
-const DMG_STEPS = [[0, "#f3ebe8"], [0.0001, "#ecc9bf"], [0.02, "#df9e8c"], [0.05, "#cc735c"], [0.10, "#b04c35"], [0.20, "#82291a"]];
-const NOT_EVALUATED = { color: "#97a8ba", weight: 1, fillColor: "#ffffff", fillOpacity: 0.06, dashArray: "2 4" };
+// share of a tile's buildings called destroyed: one red hue, dark (little) to bright (a lot) on the dark map
+const DMG_STEPS = [[0, "#25313d"], [0.0001, "#4d2f2e"], [0.02, "#7d3729"], [0.05, "#b4462d"], [0.10, "#e4673b"], [0.20, "#ffa476"]];
+const NOT_EVALUATED = { color: "#4b5c6d", weight: 1, fillColor: "#0c141c", fillOpacity: 0.1, dashArray: "2 4" };
 let mapLayer = "angle";
 
 let META, map, current = null, filter = "all";
@@ -27,7 +29,12 @@ let pinLayer = null, baseLayer = null, basemapKind = "post";
 const baseImgs = new Map();
 const BASE_ZOOM = 12;              // satellite thumbnails from this zoom on
 let alignOn = true, blinkTimer = null, lastPick = null;
-const CLASS_HEX = ["#2e9e8f", "#e9a23b", "#d2373c"];
+const CLASS_HEX = ["#2fb59f", "#f2a93b", "#ef5350"];
+const CAP_HEX = "#c39bff";
+// the seven areas of the BRIGHT Türkiye tiles: every tile is within 8 km of one of these centres
+const REGIONS = [["kahramanmaras", 37.585, 36.937], ["adiyaman", 37.764, 38.276], ["malatya", 38.355, 38.333],
+  ["hatay", 36.202, 36.160], ["gaziantep", 37.066, 37.383], ["islahiye", 37.026, 36.631], ["osmaniye", 37.074, 36.247]];
+let mapFitted = false;
 const reliable = (t) => t.band !== "oblique" && (t.snow ?? 0) < 0.1;
 const TILE_BY_ID = new Map();
 let ALL_BOUNDS = null;
@@ -35,11 +42,12 @@ const CAP_STEPS = [50, 100, 200, 300, 500, 750, 1000, 1500, 2000];
 let capLayer = null, capCounts = null;
 let tourIdx = -1, tourToken = 0;
 
-init();
+const READY = init();
 
 async function init() {
   META = await (await fetch("/api/meta")).json();
   for (const t of META.tiles) TILE_BY_ID.set(t.id, t);
+  assignRegions();
   applyStatic();
   buildMap();
   buildIntro();
@@ -64,7 +72,7 @@ async function init() {
     for (const o of baseImgs.values()) baseLayer.removeLayer(o);
     baseImgs.clear(); updateBasemap(); restyleAll();
   }));
-  setupPicking();
+  setupPicking(); setupHover(); setupTabs();
   document.querySelectorAll("input[name=layer]").forEach((r) => r.addEventListener("change", updateOverlay));
   $("opacity").addEventListener("input", updateOverlay);
   $("split").addEventListener("input", (e) => setSplit(e.target.value));
@@ -111,6 +119,7 @@ function setLang(l) {
   try { localStorage.setItem("demo-lang", l); } catch (e) { /* not saved: fine for this session */ }
   applyStatic(); fillModels(); buildIntro(); restyleAll(); renderModelSummary(); renderPriority(); renderCapacity();
   if (tourIdx >= 0) renderTourCard();
+  if (window.onLangChange) window.onLangChange();
   if (current) { renderTileText(current); showPrediction(); $("cmp").hidden = true; if (lastPick) pickBuilding(...lastPick); }
 }
 
@@ -120,7 +129,7 @@ function buildMap() {
   baseLayer = L.layerGroup().addTo(map);
   // basemap only when online; the demo works without it
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19, attribution: "&copy; OpenStreetMap contributors", opacity: 0.55,
+    maxZoom: 19, attribution: "&copy; OpenStreetMap contributors", opacity: 0.5, className: "osm",
   }).addTo(map);
   const all = [];
   for (const t of META.tiles) {
@@ -133,11 +142,59 @@ function buildMap() {
   pinLayer = L.layerGroup().addTo(map);
   // keep the bottom-left legend clear of the data
   ALL_BOUNDS = L.latLngBounds(all.flat());
-  map.fitBounds(ALL_BOUNDS, { paddingTopLeft: [270, 30], paddingBottomRight: [40, 40] });
+  fitAll(false);
   map.whenReady(() => {
     map.on("zoomend", restyleAll); map.on("moveend", updateBasemap);
     restyleAll(); updateBasemap();
   });
+}
+
+function fitAll(animate) {
+  // the map may be built while its page is hidden (size 0); fit only once it has a size
+  if (!map) return;
+  if (!map.getSize().x) { if (!map._loaded) map.setView(ALL_BOUNDS.getCenter(), 8); return; }   // fitted once shown
+  // clear of the toolbar and the legend, and of the presentation card while the tour runs
+  const touring = document.body.classList.contains("touring");
+  const opt = { paddingTopLeft: [310, 80], paddingBottomRight: [40, touring ? 250 : 40] };
+  if (animate) map.flyToBounds(ALL_BOUNDS, { ...opt, duration: 0.8 }); else map.fitBounds(ALL_BOUNDS, opt);
+  mapFitted = true;
+}
+
+function ensureMapView() {
+  // called by the router whenever the map page becomes visible
+  if (!map) return;
+  map.invalidateSize(false);
+  if (!mapFitted) fitAll(false);
+  restyleAll(); updateBasemap();
+}
+
+function assignRegions() {
+  for (const t of META.tiles) {
+    const la = (t.bounds[0][0] + t.bounds[1][0]) / 2, lo = (t.bounds[0][1] + t.bounds[1][1]) / 2;
+    let best = null, d = Infinity;
+    for (const [key, rla, rlo] of REGIONS) {
+      const e = Math.hypot(rla - la, (rlo - lo) * 0.8);
+      if (e < d) { d = e; best = key; }
+    }
+    t.region = best;
+  }
+}
+
+function regionTiles(key) { return META.tiles.filter((t) => t.region === key); }
+
+function goRegion(key) {
+  const tiles = regionTiles(key);
+  if (!tiles.length) return;
+  deselect();
+  map.flyToBounds(L.latLngBounds(tiles.flatMap((t) => t.bounds)), { padding: [40, 40], maxZoom: 14, duration: 0.8 });
+}
+
+function regionChips(el, onPick) {
+  el.innerHTML = REGIONS.map(([key]) => {
+    const tiles = regionTiles(key), dest = tiles.reduce((a, t) => a + (t.split === "test" ? t.reference.destroyed : 0), 0);
+    return `<button type="button" class="chip-btn" data-region="${key}"><strong>${T.regions[key]}</strong><span>${T.regionMeta(fmt(tiles.length))}</span></button>`;
+  }).join("");
+  el.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => onPick(b.dataset.region)));
 }
 
 function updateDots() {
@@ -155,24 +212,33 @@ function updateDots() {
     if (!g) { g = { p, tiles: [], lat: 0, lng: 0 }; groups.push(g); }
     g.tiles.push(t); g.lat += c[0]; g.lng += c[1];
   }
+  // area names under the markers, so the overview reads as a map even without the online basemap
+  for (const [key] of REGIONS) {
+    const tiles = META.tiles.filter((t) => t.region === key && (filter === "all" || t.split === "test"));
+    if (!tiles.length) continue;
+    const s = Math.min(...tiles.map((t) => t.bounds[0][0])), la = tiles.reduce((a, t) => a + t.bounds[0][1] + t.bounds[1][1], 0) / (2 * tiles.length);
+    const p = map.project([s, la], map.getZoom()).add([0, 40]);
+    L.marker(map.unproject(p, map.getZoom()), { interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="rlabel">${T.regions[key]}<span>${T.regionMeta(fmt(tiles.length))}</span></div>` }) }).addTo(groupLayer);
+  }
   for (const g of groups) {
     const n = g.tiles.length, at = [g.lat / n, g.lng / n];
-    let fill, text, tip, ink = "#1c2833";
+    let fill, text, tip, ink = "#e7eef4";
     if (mapLayer === "angle") {
       const ang = g.tiles.reduce((a, t) => a + t.off_nadir, 0) / n;
       const band = ang < 28 ? "clear" : ang <= 35 ? "mixed" : "oblique";
-      fill = { clear: "#1f5fad", mixed: "#7d98bb", oblique: "#dfe5ec" }[band];
-      if (band !== "oblique") ink = "#ffffff";
+      fill = BAND_HEX[band];
+      ink = band === "oblique" ? "#e7eef4" : "#08131d";
       text = `${num(ang, 0)}°`;
       tip = T.clusterAngle(n, num(ang, 1));
     } else {
       let b = 0, d = 0;
       for (const t of g.tiles) { const c = tileCounts(t); if (c) { b += c[0]; d += c[1]; } }
-      if (!b) { fill = "#ffffff"; text = "–"; tip = T.clusterNoData(n); }
+      if (!b) { fill = "#1a2633"; text = "–"; tip = T.clusterNoData(n); }
       else {
         const share = d / b;
         fill = DMG_STEPS.filter(([lo]) => share >= lo).pop()[1];
-        if (share >= 0.05) ink = "#ffffff";
+        ink = share >= 0.10 ? "#1a0b06" : "#f3e9e6";
         text = pct(share);
         const who = mapLayer === "reference" ? T.refShort : modelName($("model").value);
         tip = T.clusterDamage(n, who, fmt(d), fmt(b));
@@ -209,7 +275,7 @@ function styleFor(t) {
   if (!c || !c[0]) return { ...NOT_EVALUATED, fillOpacity: overImagery ? 0 : NOT_EVALUATED.fillOpacity };
   const share = c[1] / c[0];
   const fill = DMG_STEPS.filter(([lo]) => share >= lo).pop()[1];
-  return { color: overImagery ? fill : "#5d6b78", weight: overImagery ? 2.5 : 0.6, fillColor: fill, fillOpacity: overImagery ? 0.3 : 0.85 };
+  return { color: overImagery ? fill : "#3d5063", weight: overImagery ? 2.5 : 0.6, fillColor: fill, fillOpacity: overImagery ? 0.3 : 0.9 };
 }
 
 function updateBasemap() {
@@ -291,16 +357,19 @@ function restyleAll() {
 
 function renderLegend() {
   if (mapLayer === "angle") {
-    $("legend-body").innerHTML = `<p class="legend-title">${T.legendAngle}</p>
-      <p><span class="sw sw-clear"></span>${T.legendClear}</p>
-      <p><span class="sw sw-mixed"></span>28–35°</p>
-      <p><span class="sw sw-oblique"></span>${T.legendOblique}</p>`;
+    $("legend-body").innerHTML = `<p class="legend-sub">${T.legendAngle}</p>
+      <div class="lg-swatches">
+        <span><i class="sw sw-clear"></i>${T.legendClearShort}</span>
+        <span><i class="sw sw-mixed"></i>28–35°</span>
+        <span><i class="sw sw-oblique"></i>${T.legendObliqueShort}</span>
+      </div>`;
     return;
   }
   const who = mapLayer === "reference" ? T.refLong : modelName($("model").value);
-  $("legend-body").innerHTML = `<p class="legend-title">${T.legendShare}<br><span class="sub">${who}</span></p>`
-    + DMG_STEPS.map(([, col], i) => `<p><span class="ramp" style="background:${col}"></span>${T.steps[i]}</p>`).join("")
-    + `<p><span class="sw" style="border:1.5px dashed #97a8ba;background:transparent"></span>${T.legendNotTest}</p>`;
+  $("legend-body").innerHTML = `<p class="legend-sub">${T.legendShare}: <b>${who}</b></p>
+    <div class="ramp-bar">${DMG_STEPS.map(([, col]) => `<i style="background:${col}"></i>`).join("")}</div>
+    <div class="ramp-ticks">${T.stepsShort.map((x) => `<span>${x}</span>`).join("")}</div>
+    <p class="legend-sub"><i class="sw sw-none"></i>${T.legendNotTest}</p>`;
 }
 
 function renderModelSummary() {
@@ -325,15 +394,15 @@ async function compareAll() {
     if (current !== t) return;
     $("status").textContent = T.compared(out.length);
     if (lastPick) pickBuilding(...lastPick);
-    $("cmp").innerHTML = out.map(([m, res]) => {
+    $("cmp").innerHTML = `<h3>${T.cmpTitle}</h3><div class="cmp-grid">` + out.map(([m, res]) => {
       const intact = res.reference[0], dest = res.reference[2];
       const line = (dest ? T.cmpFound(fmt(res.destroyed_found), fmt(dest)) : T.cmpNoDestroyed)
         + (intact ? T.cmpFa(fmt(res.false_alarms), fmt(intact), pct(res.false_alarms / intact)) : "");
       return `<figure><div class="mini"><img src="/api/image/${t.id}/post.jpg" alt=""><img class="ov" src="/api/overlay/${m}/${t.id}/buildings.png" alt="${T.verdictsOf(modelName(m))}"></div>
         <figcaption><strong>${modelName(m)}</strong><br>${line}</figcaption></figure>`;
-    }).join("");
+    }).join("") + "</div>";
     $("cmp").hidden = false;
-    $("cmp").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+    setTab("model");
     showPrediction();
   } catch (e) {
     $("status").textContent = T.cmpFailed(e.message);
@@ -352,6 +421,7 @@ function setFilter(f) {
 }
 
 function buildIntro() {
+  regionChips($("regions"), goRegion);
   const scenes = new Set(META.tiles.map((t) => t.scene)).size;
   const test = META.tiles.filter((t) => t.split === "test").length;
   $("intro-stats").textContent = T.introStats(fmt(META.tiles.length), scenes, fmt(test));
@@ -385,14 +455,14 @@ function select(id, fly) {
   selectedRect = rects.get(id);
   if (prev) rects.get(prev.id).setStyle(styleFor(prev));
   $("cmp").hidden = true; $("cmp").innerHTML = "";
-  selectedRect.setStyle({ color: "#1c2833", weight: 3, fillOpacity: 0 });
+  selectedRect.setStyle({ color: "#ffffff", weight: 3, fillOpacity: 0, dashArray: null });
   if (postLayer) map.removeLayer(postLayer);
   postLayer = L.imageOverlay(`/api/image/${id}/post.jpg`, t.bounds, { opacity: 0.95 }).addTo(map);
   selectedRect.bringToFront();
   if (fly) map.flyToBounds(t.bounds, { maxZoom: 16, duration: 0.6 });
 
   $("intro").hidden = true; $("tile").hidden = false;
-  $("panel").scrollTop = 0;
+  $("panel").scrollTop = 0; setTab("img"); $("tab-model-dot").hidden = true;
   stopBlink(); setAlign(true); $("outlines").checked = false; updateOutline(); clearPick();
   $("img-pre").src = `/api/image/${id}/pre.jpg`;
   $("img-post").src = `/api/image/${id}/post.jpg`;
@@ -401,7 +471,7 @@ function select(id, fly) {
 }
 
 function deselect() {
-  stopBlink(); clearPick();
+  stopBlink(); clearPick(); hideHover();
   if (selectedRect && current) selectedRect.setStyle(styleFor(current));
   if (postLayer) { map.removeLayer(postLayer); postLayer = null; }
   current = null; selectedRect = null;
@@ -462,6 +532,45 @@ function setupPicking() {
 
 function clearPick() { lastPick = null; $("bsel").hidden = true; $("bcard").hidden = true; }
 
+// hovering the viewer outlines the building under the pointer and names its verdicts
+let hoverTimer = null, hoverAt = null, hoverDown = false, hoverSeq = 0;
+function setupHover() {
+  const split = $("split");
+  split.addEventListener("pointerdown", () => { hoverDown = true; hideHover(); });
+  window.addEventListener("pointerup", () => { hoverDown = false; });
+  split.addEventListener("pointerleave", hideHover);
+  split.addEventListener("pointermove", (e) => {
+    if (hoverDown || !current || e.pointerType === "touch") return;
+    const r = $("viewer").getBoundingClientRect();
+    hoverAt = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, e.clientX - r.left, e.clientY - r.top];
+    if (!hoverTimer) hoverTimer = setTimeout(hoverLookup, 90);
+  });
+}
+
+async function hoverLookup() {
+  hoverTimer = null;
+  const t = current, at = hoverAt, seq = ++hoverSeq;
+  if (!t || !at) return;
+  const b = await (await fetch(`/api/building/${t.id}?x=${at[0].toFixed(4)}&y=${at[1].toFixed(4)}`)).json();
+  if (seq !== hoverSeq || current !== t || hoverDown) return;
+  const box = $("bhover"), tip = $("htip");
+  if (!b) { box.hidden = true; tip.hidden = true; return; }
+  const [y0, x0, y1, x1] = b.box;
+  Object.assign(box.style, { top: `${y0 * 100}%`, left: `${x0 * 100}%`, height: `${(y1 - y0) * 100}%`, width: `${(x1 - x0) * 100}%` });
+  box.hidden = false;
+  const m = $("model").value, p = b.models[m];
+  const chip = (c) => `<b class="c${c}">${T.classes[c]}</b>`;
+  tip.innerHTML = `${T.hoverHead(fmt(b.building), fmt(b.area_m2))}<br>${T.bRef}: ${chip(b.reference)}`
+    + (p ? `<br>${modelName(m)}: ${chip(p[3])} ${pct(p[p[3]])}` : `<br><span class="sub">${T.hoverNotRun}</span>`);
+  const vw = $("viewer").clientWidth, vh = $("viewer").clientHeight;
+  tip.hidden = false;
+  const th = tip.offsetHeight, tw = tip.offsetWidth;
+  tip.style.left = `${Math.max(4, Math.min(at[2] + 14, vw - tw - 6))}px`;
+  tip.style.top = `${at[3] + 14 + th > vh - 4 ? Math.max(4, at[3] - th - 12) : at[3] + 14}px`;
+}
+
+function hideHover() { hoverSeq++; $("bhover").hidden = true; $("htip").hidden = true; }
+
 async function pickBuilding(fx, fy) {
   const t = current;
   if (!t) return;
@@ -510,7 +619,7 @@ function renderNotice(t) {
 
 async function showPrediction() {
   const t = current, model = $("model").value;
-  $("result").hidden = true; $("status").textContent = "";
+  $("result").hidden = true; $("model-empty").hidden = false; $("tab-model-dot").hidden = true; $("status").textContent = "";
   setLayerAvailability(false);
   if (!t || !META.models.length) { updateOverlay(); return; }
   const res = await (await fetch(`/api/prediction/${model}/${t.id}`)).json();
@@ -528,7 +637,6 @@ async function runModel() {
     const res = await r.json();
     if (current === t) {
       renderResult(res, false);
-      $("result").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
       const l = document.querySelector("input[name=layer][value=buildings]"); l.checked = true;
       updateOverlay();
       if (lastPick) pickBuilding(...lastPick);
@@ -554,7 +662,26 @@ function renderResult(res, cached) {
   if (intact) parts.push(T.wrongly(fmt(res.false_alarms), fmt(intact), pct(res.false_alarms / intact)));
   if (res.agreement !== null) parts.push(T.agreement(pct(res.agreement)));
   $("r-summary").textContent = parts.join(" ");
-  $("result").hidden = false;
+  $("result").hidden = false; $("model-empty").hidden = true; $("tab-model-dot").hidden = false;
+}
+
+function setupTabs() {
+  $("tab-img").addEventListener("click", () => setTab("img"));
+  $("tab-model").addEventListener("click", () => setTab("model"));
+  $("tab-img").parentElement.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const next = $("tab-img").getAttribute("aria-selected") === "true" ? "model" : "img";
+    setTab(next); $(`tab-${next}`).focus(); e.preventDefault();
+  });
+}
+
+function setTab(name) {
+  for (const n of ["img", "model"]) {
+    const on = n === name;
+    $(`tab-${n}`).setAttribute("aria-selected", String(on));
+    $(`tab-${n}`).tabIndex = on ? 0 : -1;
+    $(`pane-${n}`).hidden = !on;
+  }
 }
 
 function setLayerAvailability(hasPrediction) {
@@ -617,7 +744,7 @@ function drawCapLayer(counts, n) {
   capLayer = L.layerGroup();
   for (const [id, k] of counts) {
     const t = TILE_BY_ID.get(id);
-    if (t) L.rectangle(t.bounds, { color: "#6a3d9a", weight: k >= 10 ? 3.5 : 2, fill: false, interactive: false }).addTo(capLayer);
+    if (t) L.rectangle(t.bounds, { color: CAP_HEX, weight: k >= 10 ? 3.5 : 2, fill: false, interactive: false }).addTo(capLayer);
   }
   capLayer.addTo(map);
 }
@@ -670,6 +797,7 @@ function exitTour() {
 
 async function goTour(i) {
   if (i < 0 || i >= T.tour.length) return;
+  if (window.showRoute) window.showRoute("map");
   tourIdx = i; const token = ++tourToken;
   $("tour").hidden = false; document.body.classList.add("touring");
   renderTourCard();
@@ -694,7 +822,7 @@ function setCapMap(on, n) {
 
 function overview(f, layer, model) {
   stopBlink(); deselect(); setFilter(f); if (model) setModel(model); setMapLayer(layer); setCapMap(false);
-  map.flyToBounds(ALL_BOUNDS, { paddingTopLeft: [270, 30], paddingBottomRight: [40, 40], duration: 0.8 });
+  fitAll(true);
 }
 
 async function ensurePredictions(tile, models) {
@@ -715,7 +843,7 @@ const TOUR_STEPS = [
   },
   async (live) => {
     setCapMap(false); setFilter("all"); setModel(MODEL_ZERO);
-    select(TOUR_TILES.align, true);
+    select(TOUR_TILES.align, true); setTab("img");
     $("viewer").scrollIntoView({ behavior: gentle(), block: "start" });
     await wait(900); if (!live()) return;
     stopBlink(); setAlign(false);
@@ -729,6 +857,7 @@ const TOUR_STEPS = [
     await ensurePredictions(TOUR_TILES.snow, [MODEL_ZERO, MODEL_FT]); if (!live()) return;
     await showPrediction(); if (!live()) return;
     const l = document.querySelector("input[name=layer][value=buildings]"); if (!l.disabled) { l.checked = true; updateOverlay(); }
+    setTab("img");
     await pickBuilding(...TOUR_PICKS.snow);
     $("bcard").scrollIntoView({ behavior: gentle(), block: "center" });
   },
@@ -737,7 +866,8 @@ const TOUR_STEPS = [
     select(TOUR_TILES.correct, true);
     await compareAll(); if (!live()) return;
     await pickBuilding(...TOUR_PICKS.correct);
-    $("cmp").scrollIntoView({ behavior: gentle(), block: "center" });
+    setTab("model");
+    $("cmp").scrollIntoView({ behavior: gentle(), block: "start" });
   },
   async () => overview("test", "model", MODEL_FT),
 ];

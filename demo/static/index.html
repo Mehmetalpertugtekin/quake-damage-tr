@@ -3,42 +3,98 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Kahramanmaraş hasar haritası</title>
 <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header class="top">
-  <div class="title">
-    <h1 data-i18n="title"></h1>
-    <p data-i18n="subtitle"></p>
-  </div>
-  <div class="filters" role="group" data-i18n-aria="filterGroup">
-    <button type="button" class="seg" data-filter="all" aria-pressed="true" data-i18n="allTiles"></button>
-    <button type="button" class="seg" data-filter="test" aria-pressed="false" data-i18n="testOnly"></button>
-    <label class="find"><span data-i18n="model"></span> <select id="model"></select></label>
-    <label class="find"><span data-i18n="tile"></span> <input id="find" type="number" min="0" max="1200" inputmode="numeric" data-i18n-placeholder="tilePlaceholder"></label>
-    <button type="button" id="tour-start" class="seg tour-btn" data-i18n="tourStart"></button>
-    <button type="button" id="lang" class="seg lang"></button>
+  <a class="brand" href="#/" data-i18n-aria="navHome">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="1.5" class="m1"/><rect x="18" y="3" width="11" height="11" rx="1.5" class="m2"/><rect x="3" y="18" width="11" height="11" rx="1.5" class="m2"/><rect x="18" y="18" width="11" height="11" rx="1.5" class="m3"/></svg>
+    <span class="brand-text"><b data-i18n="brand"></b><small data-i18n="brandSub"></small></span>
+  </a>
+  <nav class="nav" data-i18n-aria="navLabel">
+    <a href="#/harita" data-route="map" data-i18n="navMap"></a>
+    <a href="#/sonuclar" data-route="results" data-i18n="navResults"></a>
+    <a href="#/yontem" data-route="method" data-i18n="navMethod"></a>
+    <a href="#/hakkinda" data-route="about" data-i18n="navAbout"></a>
+  </nav>
+  <div class="top-actions">
+    <button type="button" id="tour-start" class="btn ghost tour-btn" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg><span data-i18n="tourStart"></span></button>
+    <button type="button" id="lang" class="btn ghost lang"></button>
   </div>
 </header>
 
-<main class="layout">
+<!-- landing ------------------------------------------------------------------------------------------>
+<main class="view home" id="view-home" hidden>
+  <div class="home-grid">
+    <div class="home-text">
+      <p class="home-kicker" data-i18n="homeKicker"></p>
+      <h1 data-i18n="homeTitle"></h1>
+      <p class="home-lede" data-i18n="homeLede"></p>
+      <div class="figs" id="home-figs"></div>
+      <div class="home-cta">
+        <a class="btn primary lg" href="#/harita" data-i18n="ctaMap"></a>
+        <button type="button" class="btn outline lg" id="home-tour" data-i18n="ctaTour"></button>
+        <a class="btn ghost lg" href="#/sonuclar" data-i18n="ctaResults"></a>
+      </div>
+      <div class="home-regions">
+        <p class="sub" data-i18n="regionsLead"></p>
+        <div class="chips" id="home-regions"></div>
+      </div>
+    </div>
+    <figure class="home-pic">
+      <div class="viewer hero-viewer" id="hero-viewer">
+        <img id="hero-pre" data-i18n-alt="imgPre">
+        <div class="after" id="hero-after"><img id="hero-post" data-i18n-alt="imgPost"><img id="hero-ov" class="overlay" alt=""></div>
+        <div class="divider" id="hero-divider" aria-hidden="true"><span></span></div>
+        <span class="tag tag-l" data-i18n="before"></span>
+        <span class="tag tag-r" id="hero-tag"></span>
+        <input id="hero-split" class="split" type="range" min="0" max="100" value="50" data-i18n-aria="divider">
+      </div>
+      <figcaption>
+        <span class="seg-group" role="group" data-i18n-aria="heroLayer">
+          <button type="button" class="seg" data-hero="ft" aria-pressed="true" data-i18n="heroFt"></button>
+          <button type="button" class="seg" data-hero="zero" aria-pressed="false" data-i18n="heroZero"></button>
+          <button type="button" class="seg" data-hero="ref" aria-pressed="false" data-i18n="heroRef"></button>
+          <button type="button" class="seg" data-hero="none" aria-pressed="false" data-i18n="heroNone"></button>
+        </span>
+        <span class="key"><span class="k k1"></span><span data-i18n-class="0"></span> <span class="k k2"></span><span data-i18n-class="1"></span> <span class="k k3"></span><span data-i18n-class="2"></span></span>
+        <span class="sub" id="hero-cap"></span>
+      </figcaption>
+    </figure>
+  </div>
+</main>
+
+<!-- map ------------------------------------------------------------------------------------------------>
+<main class="view layout" id="view-map" hidden>
   <section class="mapwrap" data-i18n-aria="mapAria">
     <div id="map"></div>
+    <div class="toolbar" role="group" data-i18n-aria="filterGroup">
+      <span class="seg-group">
+        <button type="button" class="seg" data-filter="all" aria-pressed="true" data-i18n="allTiles"></button>
+        <button type="button" class="seg" data-filter="test" aria-pressed="false" data-i18n="testOnly"></button>
+      </span>
+      <label class="field"><span data-i18n="model"></span><select id="model"></select></label>
+      <label class="field"><span data-i18n="tile"></span><input id="find" type="number" min="0" max="1200" inputmode="numeric" data-i18n-placeholder="tilePlaceholder"></label>
+    </div>
     <div class="legend" data-i18n-aria="legendAria">
-      <div class="maplayers" role="radiogroup" data-i18n-aria="colourBy">
-        <label><input type="radio" name="maplayer" value="angle" checked> <span data-i18n="layerAngle"></span></label>
-        <label><input type="radio" name="maplayer" value="reference"> <span data-i18n="layerRef"></span></label>
-        <label><input type="radio" name="maplayer" value="model"> <span data-i18n="layerModel"></span></label>
+      <p class="legend-title" data-i18n="colourBy"></p>
+      <div class="maplayers seg-radio" role="radiogroup" data-i18n-aria="colourBy">
+        <label><input type="radio" name="maplayer" value="angle" checked><span data-i18n="layerAngle"></span></label>
+        <label><input type="radio" name="maplayer" value="reference"><span data-i18n="layerRefShort"></span></label>
+        <label><input type="radio" name="maplayer" value="model"><span data-i18n="layerModelShort"></span></label>
       </div>
       <div id="legend-body"></div>
       <p id="cap-legend" class="cap-legend" hidden><span class="sw sw-cap"></span><span id="cap-legend-text"></span></p>
       <div class="basemap" role="radiogroup" data-i18n-aria="basemap">
         <span class="legend-title" data-i18n="basemap"></span>
-        <label><input type="radio" name="basemap" value="post" checked> <span data-i18n="bmPost"></span></label>
-        <label><input type="radio" name="basemap" value="pre"> <span data-i18n="bmPre"></span></label>
-        <label><input type="radio" name="basemap" value="off"> <span data-i18n="bmOff"></span></label>
+        <span class="seg-radio sm">
+          <label><input type="radio" name="basemap" value="post" checked><span data-i18n="bmPost"></span></label>
+          <label><input type="radio" name="basemap" value="pre"><span data-i18n="bmPre"></span></label>
+          <label><input type="radio" name="basemap" value="off"><span data-i18n="bmOff"></span></label>
+        </span>
       </div>
     </div>
     <div id="tour" class="tour" role="dialog" aria-modal="false" aria-labelledby="tour-title" hidden>
@@ -46,8 +102,8 @@
       <h2 id="tour-title"></h2>
       <p id="tour-text"></p>
       <div class="tour-nav">
-        <button type="button" id="tour-prev" class="secondary sm" data-i18n="tourPrev"></button>
-        <button type="button" id="tour-next" class="primary" data-i18n="tourNext"></button>
+        <button type="button" id="tour-prev" class="btn outline sm" data-i18n="tourPrev"></button>
+        <button type="button" id="tour-next" class="btn primary" data-i18n="tourNext"></button>
         <button type="button" id="tour-exit" class="linkish" data-i18n="tourExit"></button>
         <span class="tour-keys sub" data-i18n="tourKeys"></span>
       </div>
@@ -58,8 +114,12 @@
     <div id="intro">
       <h2 data-i18n="introTitle"></h2>
       <p id="intro-stats" class="lead"></p>
-      <p data-i18n="introText"></p>
-      <section class="prio" aria-labelledby="prio-title">
+      <p class="sub" data-i18n="introText"></p>
+      <div class="regions">
+        <h3 data-i18n="regionsTitle"></h3>
+        <div class="chips" id="regions"></div>
+      </div>
+      <section class="prio card" aria-labelledby="prio-title">
         <h3 id="prio-title" data-i18n="prioTitle"></h3>
         <p id="prio-lead" class="sub"></p>
         <ol id="prio-list" class="prio-list"></ol>
@@ -89,67 +149,104 @@
       </div>
       <div id="notice" class="notice"></div>
 
-      <div class="viewer" id="viewer">
-        <img id="img-pre" data-i18n-alt="imgPre">
-        <div class="after" id="after"><img id="img-post" data-i18n-alt="imgPost"></div>
-        <img id="img-overlay" class="overlay" alt="" hidden>
-        <img id="img-outline" class="overlay" alt="" hidden>
-        <div id="bsel" class="bsel" hidden></div>
-        <div class="divider" id="divider" aria-hidden="true"><span></span></div>
-        <span class="tag tag-l" data-i18n="before"></span>
-        <span class="tag tag-r" id="tag-after"></span>
-        <input id="split" class="split" type="range" min="0" max="100" value="50" data-i18n-aria="divider">
-      </div>
-
-      <div class="controls">
-        <div class="layers" role="radiogroup" data-i18n-aria="overlay">
-          <label><input type="radio" name="layer" value="none" checked> <span data-i18n="ovNone"></span></label>
-          <label><input type="radio" name="layer" value="buildings"> <span data-i18n="ovBuildings"></span></label>
-          <label><input type="radio" name="layer" value="pixels"> <span data-i18n="ovPixels"></span></label>
-          <label><input type="radio" name="layer" value="reference"> <span data-i18n="ovRef"></span></label>
-        </div>
-        <label class="opacity"><span data-i18n="opacity"></span> <input id="opacity" type="range" min="10" max="100" value="70"></label>
-        <div class="align-row">
-          <span class="align-label" data-i18n="alignLabel"></span>
-          <span class="pair" role="group" data-i18n-aria="alignLabel">
-            <button type="button" class="seg sm" data-align="on" aria-pressed="true" data-i18n="alignOn"></button>
-            <button type="button" class="seg sm" data-align="off" aria-pressed="false" data-i18n="alignOff"></button>
-          </span>
-          <button type="button" id="blink" class="secondary sm"></button>
-          <label><input type="checkbox" id="outlines"> <span data-i18n="outlines"></span></label>
-        </div>
-        <p id="align-info" class="sub"></p>
-        <p class="key"><span class="k k1"></span><span data-i18n-class="0"></span> <span class="k k2"></span><span data-i18n-class="1"></span> <span class="k k3"></span><span data-i18n-class="2"></span></p>
-        <p class="sub" data-i18n="clickHint"></p>
-      </div>
-      <div id="bcard" class="bcard" hidden></div>
-
       <div class="run">
-        <button type="button" id="run" class="primary" data-i18n="run"></button>
-        <button type="button" id="compare" class="secondary" data-i18n="compare"></button>
+        <button type="button" id="run" class="btn primary" data-i18n="run"></button>
+        <button type="button" id="compare" class="btn outline" data-i18n="compare"></button>
         <span id="status" class="status"></span>
       </div>
-      <div id="cmp" class="cmp" hidden></div>
 
-      <div id="result" class="result" hidden>
-        <p id="r-summary" class="r-summary"></p>
-        <table>
-          <caption data-i18n="tableCaption"></caption>
-          <thead><tr><th scope="col"></th><th scope="col" data-i18n="reference"></th><th scope="col" data-i18n="modelCol"></th></tr></thead>
-          <tbody id="r-rows"></tbody>
-        </table>
-        <details>
-          <summary data-i18n="confusion"></summary>
-          <table class="cm"><thead><tr><th scope="col" data-i18n="cmHead"></th><th scope="col" data-i18n-class="0"></th><th scope="col" data-i18n-class="1"></th><th scope="col" data-i18n-class="2"></th></tr></thead>
-            <tbody id="r-cm"></tbody></table>
-        </details>
+      <div class="tabs" role="tablist" data-i18n-aria="tabsLabel">
+        <button type="button" role="tab" id="tab-img" aria-controls="pane-img" aria-selected="true" data-i18n="tabImage"></button>
+        <button type="button" role="tab" id="tab-model" aria-controls="pane-model" aria-selected="false"><span data-i18n="tabModel"></span><i class="dot" id="tab-model-dot" hidden></i></button>
+      </div>
+
+      <div id="pane-img" role="tabpanel" aria-labelledby="tab-img">
+        <div class="viewer" id="viewer">
+          <img id="img-pre" data-i18n-alt="imgPre">
+          <div class="after" id="after"><img id="img-post" data-i18n-alt="imgPost"></div>
+          <img id="img-overlay" class="overlay" alt="" hidden>
+          <img id="img-outline" class="overlay" alt="" hidden>
+          <div id="bhover" class="bhover" hidden></div>
+          <div id="bsel" class="bsel" hidden></div>
+          <div class="divider" id="divider" aria-hidden="true"><span></span></div>
+          <span class="tag tag-l" data-i18n="before"></span>
+          <span class="tag tag-r" id="tag-after"></span>
+          <span id="htip" class="htip" hidden></span>
+          <input id="split" class="split" type="range" min="0" max="100" value="50" data-i18n-aria="divider">
+        </div>
+
+        <div class="controls">
+          <div class="ctl-row">
+            <span class="ctl-label" data-i18n="overlay"></span>
+            <span class="layers seg-radio sm" role="radiogroup" data-i18n-aria="overlay">
+              <label><input type="radio" name="layer" value="none" checked><span data-i18n="ovNone"></span></label>
+              <label><input type="radio" name="layer" value="buildings"><span data-i18n="ovBuildings"></span></label>
+              <label><input type="radio" name="layer" value="pixels"><span data-i18n="ovPixels"></span></label>
+              <label><input type="radio" name="layer" value="reference"><span data-i18n="ovRef"></span></label>
+            </span>
+          </div>
+          <div class="ctl-row">
+            <span class="ctl-label" data-i18n="opacity"></span>
+            <input id="opacity" type="range" min="10" max="100" value="70">
+            <span class="key"><span class="k k1"></span><span data-i18n-class="0"></span> <span class="k k2"></span><span data-i18n-class="1"></span> <span class="k k3"></span><span data-i18n-class="2"></span></span>
+          </div>
+          <div class="ctl-row align-row">
+            <span class="ctl-label" data-i18n="alignLabel"></span>
+            <span class="seg-group" role="group" data-i18n-aria="alignLabel">
+              <button type="button" class="seg sm" data-align="on" aria-pressed="true" data-i18n="alignOn"></button>
+              <button type="button" class="seg sm" data-align="off" aria-pressed="false" data-i18n="alignOff"></button>
+            </span>
+            <button type="button" id="blink" class="btn outline sm"></button>
+            <label class="check"><input type="checkbox" id="outlines"> <span data-i18n="outlines"></span></label>
+          </div>
+          <p id="align-info" class="sub"></p>
+          <p class="sub hint" data-i18n="clickHint"></p>
+        </div>
+        <div id="bcard" class="bcard" hidden></div>
+      </div>
+
+      <div id="pane-model" role="tabpanel" aria-labelledby="tab-model" hidden>
+        <p id="model-empty" class="sub empty" data-i18n="modelEmpty"></p>
+        <div id="result" class="result" hidden>
+          <p id="r-summary" class="r-summary"></p>
+          <table>
+            <caption data-i18n="tableCaption"></caption>
+            <thead><tr><th scope="col"></th><th scope="col" data-i18n="reference"></th><th scope="col" data-i18n="modelCol"></th></tr></thead>
+            <tbody id="r-rows"></tbody>
+          </table>
+          <details>
+            <summary data-i18n="confusion"></summary>
+            <table class="cm"><thead><tr><th scope="col" data-i18n="cmHead"></th><th scope="col" data-i18n-class="0"></th><th scope="col" data-i18n-class="1"></th><th scope="col" data-i18n-class="2"></th></tr></thead>
+              <tbody id="r-cm"></tbody></table>
+          </details>
+        </div>
+        <div id="cmp" class="cmp" hidden></div>
       </div>
       <p class="foot" id="foot"></p>
     </div>
   </aside>
 </main>
+
+<!-- results -------------------------------------------------------------------------------------------->
+<main class="view page" id="view-results" hidden>
+  <div class="page-inner" id="results-root"></div>
+</main>
+
+<!-- method --------------------------------------------------------------------------------------------->
+<main class="view page" id="view-method" hidden>
+  <div class="page-inner" id="method-root"></div>
+</main>
+
+<!-- about ---------------------------------------------------------------------------------------------->
+<main class="view page" id="view-about" hidden>
+  <div class="page-inner" id="about-root"></div>
+</main>
+
+<div id="ctip" class="ctip" hidden></div>
 <script src="/static/vendor/leaflet/leaflet.js"></script>
 <script src="/static/i18n.js"></script>
+<script src="/static/i18n_pages.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/pages.js"></script>
 </body>
 </html>

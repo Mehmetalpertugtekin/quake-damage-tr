@@ -25,6 +25,8 @@ destroyed.
 | `GET /api/prediction/{model}/{tile}` | the saved run, or `null` |
 | `GET /api/overlay/{model}/{tile}/{pixels or buildings}.png` | the model's result as a map layer |
 | `GET /api/building/{tile}?x=&y=` | the building at a point (fractions of the tile, 0 to 1): reference class, area in m², each model's probabilities |
+| `GET /api/results` | the numbers behind the Results page: model comparison, fine-tuning curve, per-scene false alarms, team capacity, human review, building size, alignment, rule baseline, ROC-AUC, Grad-CAM test (read from `results/`) |
+| `GET /api/figure/{gradcam, pipeline or gallery}.png` | a report figure |
 | `GET /api/buildings/{model}/{tile}.geojson` | every building as a lon/lat polygon with the model's verdict, probabilities, reference class, area and a `reliable` flag (false on oblique or snowy images) |
 
 ## Examples

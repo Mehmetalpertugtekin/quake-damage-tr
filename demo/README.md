@@ -1,6 +1,16 @@
 # Offline demo
 
-A local web app for the presentation: pick a tile of the 2023 Kahramanmaraş data on the map, compare
+A local web app for the presentation, dark themed, with five pages in the top bar:
+
+| page | address | what it shows |
+|---|---|---|
+| Landing | `#/` | the key numbers, a before/after of test tile 918 with each building's verdict, quick links to the seven areas |
+| Map | `#/harita` | the working tool described below |
+| Results | `#/sonuclar` | interactive charts read from `results/` through `GET /api/results`: model comparison, local data, viewing angle, team capacity, human review, alignment, building size, Grad-CAM |
+| Method | `#/yontem` | the five steps from data to building verdict, drawn from real tiles |
+| About | `#/hakkinda` | the project, what the tool is not, data licences, QR code and links |
+
+On the map page: pick a tile of the 2023 Kahramanmaraş data on the map, compare
 the before/after images with a slider, run the model on the laptop CPU and compare its building verdicts
 with the BRIGHT reference labels. Tiles from oblique or snowy post-event images carry a reliability
 notice whose numbers come from `results/scene_conditions/scenes.csv`.
@@ -20,6 +30,11 @@ tiles merge into one marker that shows the share; click it to zoom in to the til
   destroyed buildings first, against random order and a perfect ranking, and can frame those buildings'
   tiles on the map. Numbers come from `results/operational/capacity_ranking.json`
   (`scripts/operational_analysis.py`); the zero-shot and fine-tuned models have it, D4 does not.
+- **Inspector tabs and hover:** a selected tile shows "Image and buildings" (viewer, layers, alignment,
+  building card) and "Model result" (counts, confusion matrix, all-model comparison). Hovering a building in
+  the viewer outlines it and names the reference and model verdicts.
+- **Areas:** the seven areas (Kahramanmaraş, Adıyaman, Malatya, Hatay, Gaziantep, İslahiye, Osmaniye) are
+  labelled on the overview map and can be jumped to from the panel or the landing page.
 - **Presentation mode:** the "Sunum modu" button in the header starts an 8-step guided tour (overview,
   zero-shot vs fine-tuned map, team capacity, alignment on tile 602, the snow false alarm on tile 619,
   the correct detection on tile 918 with all models compared, conclusion). Arrow keys or a presentation
