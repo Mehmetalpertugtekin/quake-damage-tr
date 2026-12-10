@@ -15,4 +15,4 @@ services:
       - ./demo/cache:/cache
     # environment:
     #   QD_PORT: "8000"
-    restart: unless-stopped
+    # no restart policy: a container left running would hold port 8000 and hide the non-Docker demo
