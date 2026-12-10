@@ -14,6 +14,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# rasterio's wheel bundles GDAL but links the system expat library, which the slim image no longer ships
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libexpat1 \
+    && rm -rf /var/lib/apt/lists/*
+
 # packages first, so a code change does not reinstall them; versions pinned as in requirements.txt
 COPY demo/requirements.txt demo/requirements.txt
 COPY requirements.txt requirements.txt
