@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-for mod in ("fastapi", "httpx", "onnxruntime", "rasterio", "PIL"):
+for mod in ("fastapi", "uvicorn", "httpx", "onnxruntime", "rasterio", "PIL"):
     pytest.importorskip(mod)
 
 from fastapi.testclient import TestClient  # noqa: E402
