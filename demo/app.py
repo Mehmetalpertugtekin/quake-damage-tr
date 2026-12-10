@@ -643,6 +643,11 @@ def docs() -> HTMLResponse:
                                swagger_favicon_url="/static/vendor/swagger-ui/favicon-32x32.png")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> Response:
+    return FileResponse(DEMO / "static" / "img" / "favicon.svg", media_type="image/svg+xml")
+
+
 @app.get("/", include_in_schema=False)
 def index() -> Response:
     return FileResponse(DEMO / "static" / "index.html")
