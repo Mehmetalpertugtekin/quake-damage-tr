@@ -648,6 +648,17 @@ def index() -> Response:
     return FileResponse(DEMO / "static" / "index.html")
 
 
+@app.middleware("http")
+async def no_stale_pages(request, call_next):
+    """The page and its own scripts and styles are always revalidated, so a browser never mixes a new
+    page with a cached old style sheet after an update (the bundled vendor files may be cached)."""
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or (path.startswith("/static/") and not path.startswith("/static/vendor/")):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 app.mount("/static", StaticFiles(directory=DEMO / "static"), name="static")
 
 if __name__ == "__main__":
