@@ -61,7 +61,7 @@ Other findings:
 - **Grad-CAM supports the oblique-view explanation.** For buildings the xBD model calls destroyed in a
   snow-free 43.6° scene, the centre of its attention is offset from the footprint in one common direction
   (mean resultant length 0.37, Rayleigh p = 4 × 10⁻¹⁰, 22% of attention inside the footprint); in a 6.0°
-  scene there is no common direction (0.13, p = 0.56). Supporting evidence from one scene per angle, not
+  scene there is no common direction (0.12, p = 0.56). Supporting evidence from one scene per angle, not
   proof (`scripts/explain_gradcam.py`, `results/explain/`, figure 16).
 
 ![D3: fine-tuning with k local tiles](results/figures/fig8_d3_finetuning.png)
