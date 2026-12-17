@@ -124,8 +124,10 @@ function setLang(l) {
 }
 
 function buildMap() {
-  map = L.map("map", { zoomControl: true, preferCanvas: false });
+  map = L.map("map", { zoomControl: true, preferCanvas: false, zoomSnap: 0.5 });
   map.createPane("basemap"); map.getPane("basemap").style.zIndex = 350;    // over the online map, under the tiles
+  map.createPane("land"); map.getPane("land").style.zIndex = 150;           // offline outlines, under everything
+  loadLand();
   baseLayer = L.layerGroup().addTo(map);
   // basemap only when online; the demo works without it
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -149,13 +151,35 @@ function buildMap() {
   });
 }
 
+// Country and province outlines bundled with the demo (Natural Earth, public domain), so the overview map
+// shows where the tiles are even without internet; the online map, when there is one, draws over them.
+let landLabels = null;
+async function loadLand() {
+  let fc;
+  try { fc = await (await fetch("/static/vendor/basemap/region.geojson")).json(); } catch (e) { return; }
+  const style = (f) => f.properties.kind === "country"
+    ? { pane: "land", stroke: f.properties.name_en !== "Turkey", color: "#2a3e52", weight: 1.2, dashArray: "4 4",
+        fillColor: f.properties.name_en === "Turkey" ? "#132232" : "#0f1a25", fillOpacity: 1 }
+    : { pane: "land", color: "#284057", weight: 1, fill: false };
+  L.geoJSON(fc, { style, interactive: false, attribution: "Natural Earth" }).addTo(map);
+  landLabels = L.layerGroup();
+  for (const f of fc.features) {
+    const p = f.properties, name = p.kind === "country" ? (LANG === "tr" ? p.name_tr : p.name_en) : p.name;
+    if (p.kind === "country" && p.name_en === "Turkey") continue;
+    L.marker([p.label[1], p.label[0]], { pane: "land", interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="plabel ${p.kind}">${name}</div>` }) }).addTo(landLabels);
+  }
+  const toggle = () => { const z = map.getZoom(); if (z >= 7 && z <= 11) landLabels.addTo(map); else landLabels.remove(); };
+  map.on("zoomend", toggle); toggle();
+}
+
 function fitAll(animate) {
   // the map may be built while its page is hidden (size 0); fit only once it has a size
   if (!map) return;
   if (!map.getSize().x) { if (!map._loaded) map.setView(ALL_BOUNDS.getCenter(), 8); return; }   // fitted once shown
   // clear of the toolbar and the legend, and of the presentation card while the tour runs
   const touring = document.body.classList.contains("touring");
-  const opt = { paddingTopLeft: [310, 80], paddingBottomRight: [40, touring ? 250 : 40] };
+  const opt = { paddingTopLeft: [310, 80], paddingBottomRight: [40, touring ? 320 : 40] };
   if (animate) map.flyToBounds(ALL_BOUNDS, { ...opt, duration: 0.8 }); else map.fitBounds(ALL_BOUNDS, opt);
   mapFitted = true;
 }
