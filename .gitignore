@@ -3,7 +3,6 @@ data/raw/*
 data/interim/*
 data/processed/*
 data/kaggle/
-results/**/turkey_buildings.csv
 !data/**/.gitkeep
 outputs/
 checkpoints/
@@ -28,9 +27,6 @@ venv/
 Thumbs.db
 .vscode/
 .idea/
-results/**/building_features.csv
 models/
 demo/cache/
 results/**/*.pt
-results/d3_finetune/buildings_*.csv
-results/calibration/buildings_*.csv

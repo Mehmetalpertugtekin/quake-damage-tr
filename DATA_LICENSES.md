@@ -19,7 +19,8 @@ is stored in git; the scripts download or read them locally.
 - Figures in the report and poster that show satellite images carry the credit
   "Imagery: Maxar Open Data (CC BY-NC 4.0); labels: BRIGHT (Chen et al., 2025)".
 - The per-building result tables in `results/` and the tile table in `results/split/` contain only counts,
-  classes, tile names, bounds and shifts, no imagery.
+  classes, tile names, bounds and shifts, no imagery. Their reference classes come from the BRIGHT labels, so
+  they are shared under the same terms (CC BY-NC 4.0, credit Chen et al., 2025).
 
 ## Third-party code bundled with the demo
 

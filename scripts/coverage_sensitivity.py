@@ -16,10 +16,6 @@ import math
 import sys
 from pathlib import Path
 
-ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
-RES = ROOT / "results"
-OUT = RES / "coverage_sensitivity"
-
 
 def rows(path):
     with open(path, encoding="utf-8", newline="") as f:
@@ -44,49 +40,58 @@ def scores(pairs):
                 damage_f1=round(0.0 if min(f1s) == 0 else 3 / sum(1 / x for x in f1s), 4))
 
 
-feats = rows(RES / "rule_baseline" / "building_features.csv")
-no_cov = [r["diff"] == "nan" or math.isnan(float(r["diff"])) for r in feats]
-is_test = [r["split"] == "test" for r in feats]
-test_idx = [i for i, t in enumerate(is_test) if t]
+def compute(root):
+    """Scores every model on all test buildings and on the covered ones only; returns the summary dict."""
+    res = Path(root) / "results"
+    feats = rows(res / "rule_baseline" / "building_features.csv")
+    no_cov = [r["diff"] == "nan" or math.isnan(float(r["diff"])) for r in feats]
+    test_idx = [i for i, r in enumerate(feats) if r["split"] == "test"]
+
+    def check(table, idx_map, name):
+        for k, r in enumerate(table):
+            f = feats[idx_map[k]]
+            if (r["tile"], int(r["gt"]), int(r["area_px"])) != (f["tile"], int(f["gt"]), int(f["area_px"])):
+                raise ValueError(f"{name}: row {k} does not match building_features.csv")
+
+    def both_ways(pred_of):
+        all_ = scores((int(feats[i]["gt"]), pred_of(i)) for i in test_idx)
+        covered = scores((int(feats[i]["gt"]), pred_of(i)) for i in test_idx if not no_cov[i])
+        return dict(all=all_, covered_only=covered)
+
+    out = dict(test_buildings=len(test_idx), no_post_image=sum(no_cov[i] for i in test_idx),
+               no_post_image_destroyed=sum(no_cov[i] and feats[i]["gt"] == "2" for i in test_idx),
+               no_post_image_intact=sum(no_cov[i] and feats[i]["gt"] == "0" for i in test_idx), models={})
+
+    for name, folder in (("D2 zero-shot (xBD model)", "d1_siamese_r34"),
+                         ("D4 minor damage as intact", "d4_minor_intact")):
+        t = rows(res / folder / "turkey_buildings.csv")
+        check(t, list(range(len(t))), name)
+        out["models"][name] = both_ways(lambda i, t=t: int(t[i]["pred"]))
+
+    for mode in ("full", "frozen"):
+        runs = []
+        for s in range(3):
+            t = rows(res / "d3_finetune" / f"buildings_k200_{mode}_s{s}.csv")
+            check(t, test_idx, f"D3 {mode} s{s}")
+            pred = {test_idx[k]: int(r["pred"]) for k, r in enumerate(t)}
+            runs.append(both_ways(lambda i, pred=pred: pred[i]))
+        out["models"][f"D3 k=200 {mode} (mean of 3 draws)"] = {
+            side: {k: round(sum(r[side][k] for r in runs) / 3, 4) for k in runs[0][side]}
+            for side in ("all", "covered_only")}
+
+    out["rule_baseline_note"] = ("results/rule_baseline/results.json scores the rules on all test buildings and calls "
+                                 "buildings without a post-event image intact")
+    return out
 
 
-def check(table, idx_map, name):
-    for k, r in enumerate(table):
-        f = feats[idx_map[k]]
-        if (r["tile"], int(r["gt"]), int(r["area_px"])) != (f["tile"], int(f["gt"]), int(f["area_px"])):
-            raise SystemExit(f"{name}: row {k} does not match building_features.csv")
+def main():
+    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
+    out = compute(root)
+    folder = root / "results" / "coverage_sensitivity"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "summary.json").write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(out, indent=1, ensure_ascii=False))
 
 
-def both_ways(pred_of, idx):
-    """pred_of(i) for building row i of building_features.csv; idx: test rows to score."""
-    all_ = scores((int(feats[i]["gt"]), pred_of(i)) for i in idx)
-    covered = scores((int(feats[i]["gt"]), pred_of(i)) for i in idx if not no_cov[i])
-    return dict(all=all_, covered_only=covered)
-
-
-out = dict(test_buildings=len(test_idx), no_post_image=sum(no_cov[i] for i in test_idx),
-           no_post_image_destroyed=sum(no_cov[i] and feats[i]["gt"] == "2" for i in test_idx),
-           no_post_image_intact=sum(no_cov[i] and feats[i]["gt"] == "0" for i in test_idx), models={})
-
-for name, path, col in (("D2 zero-shot (xBD model)", RES / "d1_siamese_r34" / "turkey_buildings.csv", "pred"),
-                        ("D4 minor damage as intact", RES / "d4_minor_intact" / "turkey_buildings.csv", "pred")):
-    t = rows(path)
-    check(t, list(range(len(t))), name)
-    out["models"][name] = both_ways(lambda i, t=t: int(t[i][col]), test_idx)
-
-for mode in ("full", "frozen"):
-    runs = []
-    for s in range(3):
-        t = rows(RES / "d3_finetune" / f"buildings_k200_{mode}_s{s}.csv")
-        check(t, test_idx, f"D3 {mode} s{s}")
-        pred = {test_idx[k]: int(r["pred"]) for k, r in enumerate(t)}
-        runs.append(both_ways(lambda i, pred=pred: pred[i], test_idx))
-    mean = {side: {k: round(sum(r[side][k] for r in runs) / 3, 4) for k in runs[0][side]} for side in ("all", "covered_only")}
-    out["models"][f"D3 k=200 {mode} (mean of 3 draws)"] = mean
-
-out["rule_baseline_note"] = ("results/rule_baseline/results.json scores the rules on all test buildings and calls "
-                             "buildings without a post-event image intact")
-
-OUT.mkdir(parents=True, exist_ok=True)
-(OUT / "summary.json").write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
-print(json.dumps(out, indent=1, ensure_ascii=False))
+if __name__ == "__main__":
+    main()

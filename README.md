@@ -142,9 +142,13 @@ A Turkish project page with the main results is linked from the QR codes in [doc
 | ONNX export, CPU speed | `scripts/export_onnx.py`, `scripts/benchmark_inference.py` | `models/`, `results/benchmark/` |
 
 Every number in the report comes from a file in `results/`. The train/test split and the tile table
-(bounds, post-event scene, shift, angle) are in `results/split/`. The per-building prediction tables
-(about 600 MB) and the model weights are not in git (see `.gitignore`); they are derived from
-non-commercial imagery and are available from the author for research use.
+(bounds, post-event scene, shift, angle) are in `results/split/`. Every model's verdict for every
+building is in the per-building tables (`results/*/turkey_buildings.csv`, `results/d3_finetune/buildings_*.csv`,
+`results/calibration/buildings_*.csv`, `results/rule_baseline/building_features.csv`; 54 MB), so every
+building-level number can be recomputed on a CPU without the images or the models.
+`tests/test_published_numbers.py` recomputes the figures quoted in this README and the model card from those
+tables, and CI fails if a document and a table disagree. The model weights are not in git (see `.gitignore`);
+they are derived from non-commercial imagery and are available from the author for research use.
 
 ## Setup
 
@@ -153,7 +157,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt                     # CPU: analysis, demo, tests (pinned versions)
 pip install -r requirements-train.txt               # only for training / ONNX export (GPU)
 pip install -e .
-pytest                                              # 30 tests (21 unit + 9 API), also run on GitHub Actions
+pytest                                              # 37 tests (21 unit + 9 API + 7 checks of the quoted numbers), also run on GitHub Actions
 ```
 
 ## Repository layout
