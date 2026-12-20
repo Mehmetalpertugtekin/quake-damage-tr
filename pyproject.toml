@@ -12,6 +12,10 @@ dependencies = ["numpy", "scipy", "scikit-image"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.ruff.lint]
+# CI fails on real errors (undefined names, unused imports/variables, syntax), not on style
+select = ["F", "E9"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

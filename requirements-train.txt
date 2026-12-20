@@ -1,6 +1,6 @@
-# GPU training (notebooks 02-06 on Google Colab, T4/L4). Install on top of requirements.txt.
-# Colab ships torch/torchvision; the notebooks print the exact versions in their first cell.
-torch>=2.2
-torchvision>=0.17
-segmentation-models-pytorch>=0.3
-onnx>=1.16          # scripts/export_onnx.py
+# GPU training (notebooks 02-06 on Google Colab, T4). Install on top of requirements.txt.
+# These are the versions the results were produced with (printed by the notebooks on Colab).
+torch==2.14.1
+torchvision            # the build that matches torch 2.14.1 (Colab ships it with torch)
+segmentation-models-pytorch==0.6.0
+onnx>=1.16             # scripts/export_onnx.py only

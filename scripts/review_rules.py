@@ -13,7 +13,6 @@ Usage: python scripts/review_rules.py   -> results/review_rules.csv
 from __future__ import annotations
 
 import csv
-from pathlib import Path
 
 import numpy as np
 

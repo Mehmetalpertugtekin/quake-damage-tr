@@ -1,5 +1,4 @@
 {
-  "computer": "vm",
   "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
   "logical_cores": 2,
   "os": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",

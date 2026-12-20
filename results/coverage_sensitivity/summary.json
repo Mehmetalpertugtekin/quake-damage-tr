@@ -1,0 +1,89 @@
+{
+ "test_buildings": 38951,
+ "no_post_image": 1971,
+ "no_post_image_destroyed": 36,
+ "no_post_image_intact": 1906,
+ "models": {
+  "D2 zero-shot (xBD model)": {
+   "all": {
+    "buildings": 38951,
+    "intact": 37829,
+    "destroyed": 501,
+    "false_alarm_rate": 0.3772,
+    "destroyed_recall": 0.7026,
+    "destroyed_precision": 0.0236,
+    "damage_f1": 0.0661
+   },
+   "covered_only": {
+    "buildings": 36980,
+    "intact": 35923,
+    "destroyed": 465,
+    "false_alarm_rate": 0.36,
+    "destroyed_recall": 0.6903,
+    "destroyed_precision": 0.0238,
+    "damage_f1": 0.0668
+   }
+  },
+  "D4 minor damage as intact": {
+   "all": {
+    "buildings": 38951,
+    "intact": 37829,
+    "destroyed": 501,
+    "false_alarm_rate": 0.1615,
+    "destroyed_recall": 0.5369,
+    "destroyed_precision": 0.0413,
+    "damage_f1": 0.0745
+   },
+   "covered_only": {
+    "buildings": 36980,
+    "intact": 35923,
+    "destroyed": 465,
+    "false_alarm_rate": 0.1566,
+    "destroyed_recall": 0.5548,
+    "destroyed_precision": 0.0429,
+    "damage_f1": 0.0774
+   }
+  },
+  "D3 k=200 full (mean of 3 draws)": {
+   "all": {
+    "buildings": 38951.0,
+    "intact": 37829.0,
+    "destroyed": 501.0,
+    "false_alarm_rate": 0.0673,
+    "destroyed_recall": 0.5276,
+    "destroyed_precision": 0.0974,
+    "damage_f1": 0.1433
+   },
+   "covered_only": {
+    "buildings": 36980.0,
+    "intact": 35923.0,
+    "destroyed": 465.0,
+    "false_alarm_rate": 0.0661,
+    "destroyed_recall": 0.5527,
+    "destroyed_precision": 0.1008,
+    "damage_f1": 0.1449
+   }
+  },
+  "D3 k=200 frozen (mean of 3 draws)": {
+   "all": {
+    "buildings": 38951.0,
+    "intact": 37829.0,
+    "destroyed": 501.0,
+    "false_alarm_rate": 0.049,
+    "destroyed_recall": 0.5083,
+    "destroyed_precision": 0.1182,
+    "damage_f1": 0.1047
+   },
+   "covered_only": {
+    "buildings": 36980.0,
+    "intact": 35923.0,
+    "destroyed": 465.0,
+    "false_alarm_rate": 0.0507,
+    "destroyed_recall": 0.5455,
+    "destroyed_precision": 0.1198,
+    "damage_f1": 0.1076
+   }
+  }
+ },
+ "rule_baseline_note": "results/rule_baseline/results.json scores the rules on all test buildings and calls buildings without a post-event image intact"
+}

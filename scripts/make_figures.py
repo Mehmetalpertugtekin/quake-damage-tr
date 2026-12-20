@@ -170,7 +170,7 @@ def fig_alignment():
 
 
 def fig_d3():
-    rows = rows_ = list(csv.DictReader(open(R / "d3_finetune" / "results.csv")))
+    rows = list(csv.DictReader(open(R / "d3_finetune" / "results.csv")))
     zs = [r for r in rows if r["mode"] == "zero-shot"][0]
     ks = [10, 50, 200]
     fig, axes = plt.subplots(1, 3, figsize=(8.6, 2.7))

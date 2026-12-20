@@ -83,7 +83,7 @@ def main():
         d = data[m]["test"]; y = d["gt"] == 2
         out[f"{m}/roc_auc"], out[f"{m}/avg_precision"] = roc_auc(y, d["s"]), avg_precision(y, d["s"])
         print(f"   {m:12s} ROC-AUC {out[f'{m}/roc_auc']:.3f}   average precision {out[f'{m}/avg_precision']:.3f}   ({int(y.sum())} destroyed of {len(y)})")
-    z = data["zero_shot"]["test"]; tiles = sorted(set(z["tile"])); ti = {t: i for i, t in enumerate(tiles)}
+    z = data["zero_shot"]["test"]; tiles = sorted(set(z["tile"]))
     rng = np.random.default_rng(0)
     groups = [np.flatnonzero(z["tile"] == t) for t in tiles]
     for m in MODELS[1:]:

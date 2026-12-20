@@ -63,6 +63,7 @@ def main() -> None:
     ap.add_argument("--results", default="results")
     ap.add_argument("--tiles", type=int, default=20)
     ap.add_argument("--threads", type=int, default=0, help="0 = ONNX Runtime default (all physical cores)")
+    ap.add_argument("--name", default="", help="result file name (default: from the CPU model, not the computer name)")
     a = ap.parse_args()
     data, results = Path(a.data), Path(a.results)
 
@@ -79,7 +80,7 @@ def main() -> None:
     opts = ort.SessionOptions()
     if a.threads:
         opts.intra_op_num_threads = a.threads
-    report = dict(computer=platform.node(), cpu=cpu_name(), logical_cores=os.cpu_count(), os=platform.platform(),
+    report = dict(cpu=cpu_name(), logical_cores=os.cpu_count(), os=platform.platform(),
                   onnxruntime=ort.__version__, threads=a.threads or "default", tile_px=1024,
                   sample_tiles=len(sample), study_area_tiles=len(tiles), study_area_km2=round(area, 1), models={})
     inputs = [load(data, t) for t in sample]                 # read from disk first: we time the model only
@@ -102,7 +103,7 @@ def main() -> None:
               f"({area:.0f} km2) in {m['whole_area_minutes']:.1f} min")
 
     out = results / "benchmark"; out.mkdir(parents=True, exist_ok=True)
-    name = "".join(c if c.isalnum() or c in "-_" else "_" for c in platform.node()) or "computer"
+    name = a.name or "".join(c if c.isalnum() or c in "-_" else "_" for c in report["cpu"]).strip("_") or "cpu"
     (out / f"{name}.json").write_text(json.dumps(report, indent=2))
     print(f"CPU: {report['cpu']} ({report['logical_cores']} logical cores) -> {out / (name + '.json')}")
 

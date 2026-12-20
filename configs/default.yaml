@@ -1,3 +1,5 @@
+# Reference settings, for documentation only: no script reads this file. Each notebook sets the
+# values it uses in its first cell, and the D1 run saved them to results/d1_siamese_r34/config.json.
 paths:
   bright_root: data/raw/bright          # pre-event/, post-event/, target/
   maxar_root: data/raw/maxar

@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 import csv
 import importlib.util
-from collections import defaultdict
 from pathlib import Path
 
 import numpy as np

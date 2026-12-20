@@ -18,3 +18,4 @@ fastapi==0.165.0
 uvicorn==0.54.0
 pytest==9.2.0
 httpx==0.28.1            # FastAPI test client (tests/test_demo_api.py)
+ruff==0.17.8             # lint step in CI
