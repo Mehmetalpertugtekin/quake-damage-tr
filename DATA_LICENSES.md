@@ -18,7 +18,8 @@ is stored in git; the scripts download or read them locally.
   share-alike (SA), a redistributed model trained on it should carry the same CC BY-NC-SA 4.0 terms.
 - Figures in the report and poster that show satellite images carry the credit
   "Imagery: Maxar Open Data (CC BY-NC 4.0); labels: BRIGHT (Chen et al., 2025)".
-- The per-building result tables in `results/` contain only counts, classes and tile names, no imagery.
+- The per-building result tables in `results/` and the tile table in `results/split/` contain only counts,
+  classes, tile names, bounds and shifts, no imagery.
 
 ## Third-party code bundled with the demo
 
@@ -26,5 +27,7 @@ is stored in git; the scripts download or read them locally.
 |---|---|
 | Leaflet 1.9.4 (`demo/static/vendor/leaflet`) | BSD-2-Clause |
 | Public Sans font (`demo/static/vendor/fonts`) | SIL Open Font License 1.1 |
+| Swagger UI 5.17.14 (`demo/static/vendor/swagger-ui`) | Apache-2.0 |
+| Natural Earth country and province outlines (`demo/static/vendor/basemap`) | public domain |
 
 The licence texts are next to the files.

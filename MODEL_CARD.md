@@ -1,6 +1,8 @@
 # Model card: Siamese U-Net for building damage after the 2023 Kahramanmaraş earthquake
 
-Three models are released with this project (as ONNX files in `models/`, not in git):
+Three models were trained in this project. They are exported as ONNX files to `models/`, which is not in git:
+the models are derived from non-commercial imagery (xBD is CC BY-NC-SA 4.0), so they are not published
+here and are available from the author for research use only.
 
 | file | what it is |
 |---|---|
@@ -23,8 +25,9 @@ Three models are released with this project (as ONNX files in `models/`, not in 
   *major damage* are merged into *damaged*, the BRIGHT label scheme. Settings: `results/d1_siamese_r34/config.json`.
 - **Fine-tuning (D3):** k = 200 tiles drawn from the Türkiye pool half (geographic split, 0.05° blocks,
   seed 42), all layers trained. Notebook `notebooks/04_finetune_turkey_d3.ipynb`.
-- **Size and speed:** about 101 MB per ONNX file; 3.0 s per 1024 px tile on a 2-core cloud CPU
-  (`results/benchmark/`), so the whole study area (1,113 tiles, 120 km²) takes about an hour without a GPU.
+- **Size and speed:** about 101 MB per ONNX file; per 1024 px tile 1.0 s on an Intel Core i5-12450H laptop
+  and 3.0 s on a 2-core cloud CPU (`results/benchmark/`), so the whole study area (1,113 tiles, 120 km²)
+  takes about 19 minutes on the laptop and about an hour on the cloud CPU, without a GPU.
 
 ## Intended use
 
@@ -39,12 +42,14 @@ about a single building without a field inspection. The models have not been val
 
 Test data: the Türkiye test half, 580 tiles and 38,951 reference buildings (BRIGHT labels, Maxar
 post-event images taken within 10 days of the earthquake). Building-level scores; false-alarm rate is the
-share of intact buildings called destroyed. D3 values are mean ± standard deviation over 3 random draws
-of the 200 tiles.
+share of intact buildings called destroyed. D3 values are mean ± standard deviation (population formula)
+over 3 random draws of the 200 tiles. A building is a 4-connected component of the BRIGHT label raster and
+the reference footprints are given; 1,971 test buildings lie mostly outside the post-event image and are
+scored as the model sees them (leaving them out: `results/coverage_sensitivity/summary.json`).
 
 | | xBD test (D1) | Türkiye, zero-shot (D2) | Türkiye, fine-tuned k = 200 (D3) |
 |---|---|---|---|
-| xView2 score (pixel level) | 0.821 | 0.234 | 0.376 ± 0.007 |
+| xView2-style score, 3 classes (pixel level) | 0.821 (pooled; single events 0.25–0.70) | 0.234 | 0.376 ± 0.007 |
 | damage F1 (buildings) | – | 0.066 | 0.143 ± 0.017 |
 | destroyed recall | – | 0.701 | 0.528 ± 0.050 |
 | destroyed precision | – | 0.024 | 0.097 ± 0.020 |
@@ -73,10 +78,12 @@ Sources: `results/d1_siamese_r34/test_xbd.csv`, `results/d1_siamese_r34/test_tur
 - **Reference footprints are needed.** Verdicts are computed inside BRIGHT building outlines; new or
   unmapped buildings get no verdict.
 - **Registration.** Post-event images were shifted onto the pre-event grid by an automatic method
-  (median error 3.0 px on 7 fixed control points, but one point is off by 27 px); remaining shifts add
-  errors on small buildings.
-- **One event, one region.** Results hold for this earthquake, these scenes and the BRIGHT labelling
-  rules; they are not a guarantee for other cities or sensors.
+  (median error 3.0 px but mean 9.0 px on 7 fixed control points; the 3 points in tiles aligned from
+  distant neighbours are off by up to 27 px, worse than one shift per scene); remaining shifts add errors on
+  small buildings.
+- **One event, one region, ten scenes.** Results hold for this earthquake, these scenes and the BRIGHT
+  labelling rules; they are not a guarantee for other cities or sensors. The angle effect is an association
+  across ten post-event scenes, one of which holds 340 of the 501 destroyed test buildings.
 - **xBD contains little earthquake damage.** Its only earthquake in the test split (Mexico 2017, 38 pairs)
   gets a damage F1 of 0.0, against 0.81 over all xBD test pairs; the model has learnt mostly from wind,
   flood and fire damage, which is part of why zero-shot transfer is weak.
