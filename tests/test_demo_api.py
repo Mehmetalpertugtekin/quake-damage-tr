@@ -62,6 +62,17 @@ def test_prediction_and_building(client):
     assert client.post(f"/api/predict/missing_model/{TILE}").status_code == 404
 
 
+def test_model_name_cannot_leave_the_cache(client):
+    """A model name is a path segment of the cache; `..` or an unknown name must give 404, never a file."""
+    planted = Path(os.environ["QD_CACHE"]).parent / f"{TILE}.json"     # one level above the cache
+    planted.write_text('{"leak": true}')
+    for bad in ("%2e%2e", "..", "no_such_model"):
+        assert client.get(f"/api/prediction/{bad}/{TILE}").status_code == 404
+        assert client.get(f"/api/overlay/{bad}/{TILE}/pixels.png").status_code == 404
+        assert client.get(f"/api/buildings/{bad}/{TILE}.geojson").status_code == 404
+        assert client.post(f"/api/predict/{bad}/{TILE}").status_code == 404
+
+
 def test_geojson(client):
     r = client.get(f"/api/buildings/{MODEL}/{TILE}.geojson")
     assert r.headers["content-type"].startswith("application/geo+json")

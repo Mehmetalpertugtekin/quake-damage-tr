@@ -67,7 +67,10 @@ DATA, MODELS, RESULTS, CACHE = (Path(p) for p in (ARGS.data, ARGS.models, ARGS.r
 
 
 def read_csv(path: Path) -> list[dict]:
-    return list(csv.DictReader(open(path, encoding="utf-8"))) if path.exists() else []
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
 
 
 def band_of(angle: float) -> str:
@@ -290,6 +293,14 @@ def tile_or_404(tile: str) -> dict:
     return TILES[tile]
 
 
+def model_or_404(model: str) -> str:
+    """Only names of ONNX files in the model folder are accepted, so a path segment such as `..`
+    can never reach the cache folder's parent."""
+    if model not in model_files():
+        raise HTTPException(404, f"unknown model {model}")
+    return model
+
+
 @lru_cache(maxsize=64)
 def read_rgb(tile: str, kind: str) -> np.ndarray:
     suffix = {"pre": "pre_disaster", "post": "post_disaster"}[kind]
@@ -391,7 +402,8 @@ def predict(tile: str, model: str) -> dict:
                false_alarms=int(cm[0, 2]), destroyed_found=int(cm[2, 2]),
                agreement=round(float(np.trace(cm) / cm.sum()), 3) if cm.sum() else None,
                ran_at=time.strftime("%Y-%m-%d %H:%M:%S"), per_building=per)
-    meta.write_text(json.dumps(res))
+    tmp = meta.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(res)); tmp.replace(meta)      # atomic: a reader never sees half a file
     return res
 
 
@@ -458,7 +470,7 @@ def reference(tile: str) -> Response:
 @app.get("/api/prediction/{model}/{tile}", tags=["models"], summary="Saved result of a model on a tile")
 def cached_prediction(model: str, tile: str) -> JSONResponse:
     """The summary saved by an earlier run, or `null` if the model has not been run on this tile yet."""
-    tile_or_404(tile)
+    tile_or_404(tile); model_or_404(model)
     meta_path = CACHE / model / f"{tile}.json"
     if not meta_path.exists():
         return JSONResponse(None)
@@ -471,9 +483,7 @@ def run_prediction(model: str, tile: str) -> JSONResponse:
     """Runs the model (or returns the saved run) and gives the building-level confusion matrix against the
     reference (rows reference, columns model; intact, damaged, destroyed), false alarms, destroyed buildings
     found and the inference time in seconds."""
-    tile_or_404(tile)
-    if model not in model_files():
-        raise HTTPException(404, f"model {model} not found in {MODELS}")
+    tile_or_404(tile); model_or_404(model)
     res = dict(predict(tile, model)); res.pop("per_building", None)
     return JSONResponse(res)
 
@@ -483,7 +493,7 @@ def building(tile: str, x: float = Query(..., ge=0, le=1, description="column, a
              y: float = Query(..., ge=0, le=1, description="row, as a fraction of the tile height")) -> JSONResponse:
     """The reference building at (x, y) (fractions of the tile, 0-1), or the nearest one within 12 px,
     with every model's probabilities for it (models already run on this tile)."""
-    t = tile_or_404(tile)
+    tile_or_404(tile)
     comp, objects = components(tile)
     h, w = comp.shape
     r, c = int(np.clip(y * h, 0, h - 1)), int(np.clip(x * w, 0, w - 1))
@@ -579,7 +589,7 @@ def prewarm() -> None:
          response_class=FileResponse)
 def overlay(model: str, tile: str, layer: str) -> Response:
     """`layer` is `pixels` (class of every pixel) or `buildings` (one class per footprint). Run the model first."""
-    tile_or_404(tile)
+    tile_or_404(tile); model_or_404(model)
     path = CACHE / model / f"{tile}_{layer}.png"
     if layer not in ("pixels", "buildings") or not path.exists():
         raise HTTPException(404, "run the model on this tile first")
@@ -611,9 +621,7 @@ def buildings_geojson(model: str, tile: str) -> JSONResponse:
     """One polygon per reference footprint (lon/lat, EPSG:4326) with the model's verdict, its probabilities
     for intact / damaged / destroyed, the reference class and the area in m². Runs the model if needed.
     Opens directly in QGIS or geojson.io; meant for planning field visits, not as a final damage map."""
-    t = tile_or_404(tile)
-    if model not in model_files():
-        raise HTTPException(404, f"model {model} not found in {MODELS}")
+    t = tile_or_404(tile); model_or_404(model)
     res = predict(tile, model)
     comp, objects = components(tile)
     ref = read_reference(tile)
