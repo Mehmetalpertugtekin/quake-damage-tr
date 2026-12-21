@@ -94,9 +94,10 @@ Other findings:
 
 ## Try the demo (offline, laptop CPU)
 
-The demo needs the Türkiye tile package and the ONNX models, which are not in this repository (the imagery
-and the models derived from it are non-commercial and too large); see [demo/README.md](demo/README.md). The
-API tests run without them on a synthetic tile.
+The demo needs the Türkiye tile package, which is not in this repository (the imagery is non-commercial and
+too large), and the ONNX models, which `python scripts/download_models.py` downloads from the GitHub release
+`models-v1` (CC BY-NC-SA 4.0); see [demo/README.md](demo/README.md). The API tests run without either on a
+synthetic tile.
 
 ```powershell
 .venv\Scripts\activate
@@ -147,8 +148,8 @@ building is in the per-building tables (`results/*/turkey_buildings.csv`, `resul
 `results/calibration/buildings_*.csv`, `results/rule_baseline/building_features.csv`; 54 MB), so every
 building-level number can be recomputed on a CPU without the images or the models.
 `tests/test_published_numbers.py` recomputes the figures quoted in this README and the model card from those
-tables, and CI fails if a document and a table disagree. The model weights are not in git (see `.gitignore`);
-they are derived from non-commercial imagery and are available from the author for research use.
+tables, and CI fails if a document and a table disagree. The three ONNX models are on the GitHub release
+`models-v1` (`scripts/download_models.py`, CC BY-NC-SA 4.0, see [MODEL_CARD.md](MODEL_CARD.md)).
 
 ## Setup
 
@@ -157,7 +158,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt                     # CPU: analysis, demo, tests (pinned versions)
 pip install -r requirements-train.txt               # only for training / ONNX export (GPU)
 pip install -e .
-pytest                                              # 37 tests (21 unit + 9 API + 7 checks of the quoted numbers), also run on GitHub Actions
+pytest                                              # 41 tests (25 unit + 9 API + 7 checks of the quoted numbers), also run on GitHub Actions
 ```
 
 ## Repository layout
@@ -167,7 +168,7 @@ configs/      reference settings (YAML, documentation only: each notebook sets i
 data/         raw / interim / processed / kaggle  (not in git)
 demo/         offline web demo (FastAPI + Leaflet, ONNX Runtime); Dockerfile at the root
 docs/         API reference and QR codes
-models/       ONNX and PyTorch weights (not in git)
+models/       ONNX models (not in git; scripts/download_models.py fetches them from the release)
 notebooks/    GPU experiments (Colab)
 results/      result tables and figures used in the report
 scripts/      command-line data and analysis tools

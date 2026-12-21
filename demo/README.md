@@ -89,9 +89,9 @@ tile with the model's verdict as GeoJSON, ready for QGIS.
 | path | from |
 |---|---|
 | `data/kaggle/quake-damage-tr-turkey/` | `scripts/package_kaggle.py` (tiles.csv + pre/post/target GeoTIFFs) |
-| `models/*.onnx` | `scripts/export_onnx.py <checkpoint.pt> models/<name>.onnx` (every .onnx file appears in the model menu) |
+| `models/*.onnx` | `python scripts/download_models.py` (release `models-v1`), or `scripts/export_onnx.py <checkpoint.pt> models/<name>.onnx` for your own (every .onnx file appears in the model menu) |
 | `results/d1_siamese_r34/turkey_buildings.csv` | notebook 03 (split and the D2 evaluation) |
-| `results/d3_finetune/buildings_k200_full_s0.csv` | notebook 04 (map layer for the fine-tuned model; not in git) |
+| `results/d3_finetune/buildings_k200_full_s0.csv` | notebook 04 (map layer for the fine-tuned model) |
 | `results/scene_conditions/*.csv` | `scripts/scene_conditions.py` |
 | `results/operational/capacity_ranking.json` | `scripts/operational_analysis.py` (team-capacity slider; optional) |
 

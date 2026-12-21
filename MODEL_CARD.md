@@ -1,8 +1,10 @@
 # Model card: Siamese U-Net for building damage after the 2023 Kahramanmaraş earthquake
 
-Three models were trained in this project. They are exported as ONNX files to `models/`, which is not in git:
-the models are derived from non-commercial imagery (xBD is CC BY-NC-SA 4.0), so they are not published
-here and are available from the author for research use only.
+Three models were trained in this project. They are published as ONNX files on the GitHub release
+`models-v1`; `python scripts/download_models.py` puts them in `models/` and checks their SHA-256. They are
+derived from non-commercial data (xBD is CC BY-NC-SA 4.0, the Maxar images CC BY-NC 4.0), so they are
+released under **CC BY-NC-SA 4.0**: research and teaching only, with attribution, and adaptations under the
+same terms.
 
 | file | what it is |
 |---|---|

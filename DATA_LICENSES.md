@@ -1,8 +1,8 @@
 # Data, models and licences
 
 The code in this repository is MIT-licensed (see `LICENSE`). The data it uses is **not**: each source
-keeps its own licence, and all three image sources are **non-commercial**. Nothing from these datasets
-is stored in git; the scripts download or read them locally.
+keeps its own licence, and all three image sources are **non-commercial**. No image or label raster from
+these datasets is stored in git; the scripts download or read them locally.
 
 | Source | Used for | Licence | Attribution |
 |---|---|---|---|
@@ -15,7 +15,8 @@ is stored in git; the scripts download or read them locally.
 
 - The trained models (`models/*.onnx`) and every figure that shows imagery are derived from these
   datasets, so they may be shared for **research and teaching only**, not commercially. Because xBD is
-  share-alike (SA), a redistributed model trained on it should carry the same CC BY-NC-SA 4.0 terms.
+  share-alike (SA), a redistributed model trained on it should carry the same CC BY-NC-SA 4.0 terms. The three ONNX
+  models are published on the GitHub release `models-v1` under exactly these terms.
 - Figures in the report and poster that show satellite images carry the credit
   "Imagery: Maxar Open Data (CC BY-NC 4.0); labels: BRIGHT (Chen et al., 2025)".
 - The per-building result tables in `results/` and the tile table in `results/split/` contain only counts,
