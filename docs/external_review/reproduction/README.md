@@ -70,6 +70,7 @@ If the verdicts differ in all tiles of one scene, look for "scene mismatch" in `
 - `phase3_paired_scenes.py` scores the same tile with different post-event images. It needs the list of all candidate scenes. Make it first from the work folder: `cd $WORK && python $REPO/scripts/find_maxar_post.py --top 30 --out data/interim/tile_to_maxar_post_top30.csv`. Then pass this file with `--cands`.
 - The folder `train/` has the code for the retraining study.
 - `train/run_seeds.py` trains D1 and D4 for many seeds on several GPUs and scores each run. It resumes after a stop. `--dry-run` prints the commands.
+- `train/xbd_prep.py --limit-per-split 1` downloads only the first shard of each split, about 640 pairs. Use it for a quick test of the pipeline.
 - `train/summarize_seeds.py` prints the false alarm rate and recall of every seed, the mean and the range. It also gives an exact pooled test and an exact paired test. It reads only small CSV files.
 - `GPU_SESSION.md` is a plan for a session of 8 to 10 hours on two GPUs.
 - `tests/` has tests of the kit. Run `python -m pytest $KIT/tests`. Tests that need PyTorch skip themselves if it is missing.

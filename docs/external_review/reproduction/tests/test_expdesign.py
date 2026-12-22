@@ -47,3 +47,11 @@ def test_append_and_done_tags_round_trip(tmp_path):
     assert ex.done_tags(p) == set()
     ex.append(p, [dict(tag="a", v=1)]); ex.append(p, [dict(tag="b", v=2)])
     assert ex.done_tags(p) == {"a", "b"}
+
+
+def test_pick_shards_keeps_the_first_n_of_every_split():
+    import xbd_prep
+    shards = [f"data/{s}-{i:05d}.parquet" for s in ("train", "tier3", "hold", "test") for i in range(3)]
+    assert xbd_prep.pick_shards(shards, None) == shards
+    got = xbd_prep.pick_shards(shards, 1)
+    assert got == sorted(f"data/{s}-00000.parquet" for s in ("train", "tier3", "hold", "test"))
