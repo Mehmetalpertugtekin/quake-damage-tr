@@ -11,50 +11,14 @@ from __future__ import annotations
 
 import argparse
 import copy
-import math
 import zlib
-import random
 import time
 from pathlib import Path
 
-import numpy as np
 import torch
 
-from qdlib import Tiles, adapt_bn, evaluate_tiles, finetune, load_model, read_csv, summarize, write_csv
-
-
-def done_tags(path):
-    return {r["tag"] for r in read_csv(path)} if path.exists() else set()
-
-
-def append(path, rows):
-    import csv
-    new = not path.exists()
-    with open(path, "a", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0])); new and w.writeheader(); w.writerows(rows)
-
-
-def tile_xy(info):
-    """Tile centre in metres (equirectangular, good enough for 600 m buffers)."""
-    lat = (float(info["south"]) + float(info["north"])) / 2; lon = (float(info["west"]) + float(info["east"])) / 2
-    return lon * 111320 * math.cos(math.radians(lat)), lat * 110540
-
-
-def sample_tiles(T, pool, k, draw_seed, design):
-    rng = random.Random(draw_seed)
-    pool = sorted(pool)
-    if design == "random":
-        return rng.sample(pool, k)
-    # stratified by destroyed pixels: none / below median of positives / above (keeps the destroyed content of every draw similar)
-    pos = sorted([t for t in pool if T.destroyed_px(t) > 0], key=T.destroyed_px)
-    strata = [[t for t in pool if T.destroyed_px(t) == 0], pos[: len(pos) // 2], pos[len(pos) // 2:]]
-    out = []
-    for s in strata:
-        n = round(k * len(s) / len(pool)); out += rng.sample(s, min(n, len(s)))
-    rest = [t for t in pool if t not in set(out)]
-    while len(out) < k:
-        out.append(rest.pop(rng.randrange(len(rest))))
-    return out[:k]
+from expdesign import append, done_tags, outside_buffer, sample_tiles, tile_xy
+from qdlib import Tiles, adapt_bn, evaluate_tiles, finetune, load_model, summarize, write_csv
 
 
 def main():
@@ -119,14 +83,7 @@ def main():
         scenes = a.scenes or sorted({T.scene[t] for t in all_tiles})
         for sc in scenes:
             held = [t for t in all_tiles if T.scene[t] == sc]
-            hxy = np.array([tile_xy(T.info[t]) for t in held])
-            ok = []
-            for t in all_tiles:
-                if T.scene[t] == sc:
-                    continue
-                x, y = tile_xy(T.info[t])
-                if np.min(np.hypot(hxy[:, 0] - x, hxy[:, 1] - y)) > 600:   # 600 m buffer around the held-out scene
-                    ok.append(t)
+            ok = outside_buffer([t for t in all_tiles if T.scene[t] != sc], held, lambda t: tile_xy(T.info[t]), 600.0)   # 600 m buffer around the held-out scene, in UTM metres
             for d in range(a.first_draw, a.first_draw + a.draws):
                 tag = f"{ck}_loso_{a.mode}_{sc[:12]}_d{d}"
                 if tag in done_tags(res_path):

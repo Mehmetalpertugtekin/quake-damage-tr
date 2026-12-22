@@ -19,6 +19,19 @@ def split_of(p):
     return re.search(r"(train|test|hold|tier3)", p).group(1)
 
 
+def pick_shards(shards, limit_per_split):
+    """The first `limit_per_split` shards of each split (train, tier3, hold, test). None keeps all shards. For a quick test of the pipeline."""
+    if not limit_per_split:
+        return list(shards)
+    seen, out = {}, []
+    for s in sorted(shards):
+        k = split_of(s)
+        seen[k] = seen.get(k, 0) + 1
+        if seen[k] <= limit_per_split:
+            out.append(s)
+    return out
+
+
 def work(args):
     shard, out_root, tmp = args
     import pyarrow.parquet as pq
@@ -44,9 +57,11 @@ def main():
     ap.add_argument("--out", default="./xbd")
     ap.add_argument("--tmp", default="./hf_tmp")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--limit-per-split", type=int, default=None, help="download only the first N shards of each split (quick test, about 1 GB per shard)")
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-    shards = sorted(f.path for f in HfApi().list_repo_tree(REPO, repo_type="dataset", recursive=True) if f.path.endswith(".parquet"))
+    shards = pick_shards(sorted(f.path for f in HfApi().list_repo_tree(REPO, repo_type="dataset", recursive=True) if f.path.endswith(".parquet")),
+                         a.limit_per_split)
     done_file = out / "extracted.txt"
     done = set(done_file.read_text().split()) if done_file.exists() else set()
     todo = [s for s in shards if s not in done]

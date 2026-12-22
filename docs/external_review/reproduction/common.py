@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import os
 import sys
 from pathlib import Path
 
@@ -109,11 +110,30 @@ def read_csv(path: Path) -> list[dict]:
 
 
 def write_csv(path: Path, rows: list[dict], fields: list[str] | None = None) -> None:
+    """Write a CSV file in one step. A run that is killed during the write leaves the old file or no file, never half a file."""
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", newline="", encoding="utf-8") as f:
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields or list(rows[0]))
         w.writeheader()
         w.writerows(rows)
+    os.replace(tmp, path)
+
+
+def keep_rows_of_tiles(path: Path, tiles: set) -> int:
+    """Keep only the rows whose `tile` is in `tiles`. Returns the number of rows removed. A missing or empty file is left alone."""
+    path = Path(path)
+    if not path.exists():
+        return 0
+    with open(path, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    if not rows:
+        return 0
+    keep = [r for r in rows if r["tile"] in tiles]
+    if len(keep) != len(rows):
+        write_csv(path, keep, list(rows[0])) if keep else path.write_text(",".join(rows[0]) + "\n", encoding="utf-8")
+    return len(rows) - len(keep)
 
 
 def rates(rows: list[dict]) -> dict:

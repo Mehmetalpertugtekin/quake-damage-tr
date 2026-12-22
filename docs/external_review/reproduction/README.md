@@ -69,6 +69,11 @@ If the verdicts differ in all tiles of one scene, look for "scene mismatch" in `
 - `phase2_wider_search.py` runs a wider registration search for the tiles at the 32 pixel limit.
 - `phase3_paired_scenes.py` scores the same tile with different post-event images. It needs the list of all candidate scenes. Make it first from the work folder: `cd $WORK && python $REPO/scripts/find_maxar_post.py --top 30 --out data/interim/tile_to_maxar_post_top30.csv`. Then pass this file with `--cands`.
 - The folder `train/` has the code for the retraining study.
+- `train/run_seeds.py` trains D1 and D4 for many seeds on several GPUs and scores each run. It resumes after a stop. `--dry-run` prints the commands.
+- `train/xbd_prep.py --limit-per-split 1` downloads only the first shard of each split, about 640 pairs. Use it for a quick test of the pipeline.
+- `train/summarize_seeds.py` prints the false alarm rate and recall of every seed, the mean and the range. It also gives an exact pooled test and an exact paired test. It reads only small CSV files.
+- `GPU_SESSION.md` is a plan for a session of 8 to 10 hours on two GPUs.
+- `tests/` has tests of the kit. Run `python -m pytest $KIT/tests`. Tests that need PyTorch skip themselves if it is missing.
 
 The retraining study needs PyTorch and the packages in `requirements-train.txt` of the project. It also needs `pyarrow` and `opencv-python-headless`. Run the commands below from the folder `reproduction/`. The tile package is the folder that `run_all.sh` creates (`$WORK/pkg`).
 
@@ -94,8 +99,8 @@ The folder `results/` has the small result tables behind the numbers in the revi
 
 The retrained models are copies of the recipe in the notebooks. They are not the original checkpoints.
 
-The training scripts load checkpoints with `torch.load` and full unpickling. Load only checkpoints that you trust.
+The training scripts load checkpoints with the restricted loader of PyTorch (`weights_only=True`). They refuse a file that needs full unpickling. If you trust such a file, set `QD_TRUST_CHECKPOINTS=1`.
 
 The tables in `results/` and the files `disagreements_*.csv` hold building-level verdicts of research models. Do not use them for decisions about single buildings.
 
-The 600 m buffer in `run_experiments.py loso` uses a flat approximation of distance. It can exclude a few tiles that a UTM distance would keep.
+The 600 m buffer in `run_experiments.py loso` uses distances in UTM zone 37N. If PROJ is missing, it falls back to a flat approximation. The old flat distance kept a different set of tiles for three scenes. So new leave-one-scene-out draws differ from the committed `loso_full_summary.csv`.

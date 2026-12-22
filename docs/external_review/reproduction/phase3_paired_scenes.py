@@ -28,7 +28,8 @@ import rasterio
 from rasterio.enums import Resampling
 from rasterio.vrt import WarpedVRT
 
-from common import MODEL_FILES, add_repo_to_path, building_rows, make_session, probabilities, read_csv, read_ref, read_rgb, write_csv
+from common import (MODEL_FILES, add_repo_to_path, building_rows, keep_rows_of_tiles, make_session, probabilities, read_csv, read_ref, read_rgb,
+                    write_csv)
 
 CAND = None
 
@@ -91,6 +92,7 @@ def main():
     done_path = out / "done_tiles.txt"      # a tile is listed here only after all of its rows are written
     if done_path.exists():
         done = set(done_path.read_text().split())
+    keep_rows_of_tiles(res_path, done)        # a run that stopped inside a tile leaves partial rows. Drop them. The tile is done again below.
     jobs = []
     for t in sorted(tiles):
         chosen = tiles[t]["catalog_id"]
@@ -153,7 +155,8 @@ def summarize(out: Path):
     import random
     rows = read_csv(out / "pairs.csv")
     lab = {}
-    for r in read_csv(out.parent / "scene_labels.csv") if (out.parent / "scene_labels.csv").exists() else []:
+    labels = next((p for p in (Path(__file__).resolve().parent / "scene_labels.csv", out.parent / "scene_labels.csv") if p.exists()), None)
+    for r in read_csv(labels) if labels else []:
         lab[r["catalog_id"]] = r["label"]
     groups = collections.defaultdict(list)
     for r in rows:
