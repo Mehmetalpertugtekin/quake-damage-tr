@@ -136,7 +136,7 @@ Each finding says what we found and where the README already says something abou
 - In the 44.2 degree scene, 48 of 168 tiles are at the limit. These include 22 of its 66 test tiles.
 - 165 "own" estimates in five scenes are at the limit.
 - The 179 test tiles at the limit hold 290 of the 501 destroyed buildings. So the ">35 degrees" group is the two scenes where the search reaches its limit.
-- `configs/default.yaml` says that shifts are "~0 to 20 px".
+- `configs/default.yaml` says "observed shifts ~0-20 px".
 - **Measured effect (full re-run on a rented GPU box).**
   - We rebuilt the tile package from public data. The three released ONNX models reproduce the published verdicts on it. ONNX is a file format for trained models.
   - The rebuilt package gives the same buildings, class and area for all 67,856 buildings. Verdict agreement is 99.3 to 99.5 percent. False alarms in the test half are within 0.4 points of the published tables.
@@ -180,7 +180,7 @@ Each finding says what we found and where the README already says something abou
 
 - The three scenes with the lowest false alarms are exactly the three non-WV02 scenes. All three cover one town (İslahiye).
 - Within İslahiye the angle changes nothing. The test-only values are 2.1, 3.5 and 2.6 percent.
-- The "25 to 35 degrees: 18.4 percent" bin combines three values. They are 2.6 percent (WV03), 14.0 percent (WV02 at 34 degrees) and 20.1 percent (WV02 at 29 degrees).
+- The README gives 18.4 percent at 25 to 35 degrees. This bin combines three values. They are 2.6 percent (WV03), 14.0 percent (WV02 at 34 degrees) and 20.1 percent (WV02 at 29 degrees).
 - The Spearman rank correlation of false alarms with angle is 0.84. With native GSD it is 0.85. Angle and native GSD correlate at 0.99 (10 scenes).
 - The Maxar catalogue used by `find_maxar_post.py` lists more scenes than the ten that you used. It has four further WV02 scenes from 8 February (39.8 to 41.7 degrees) over four cities (649 tiles).
 - Also, for 774 of 1,113 tiles, two or more scenes within 10 days fully contain the tile. All 125 İslahiye tiles have three such scenes.
@@ -330,6 +330,7 @@ Each finding says what we found and where the README already says something abou
   - The 43.6 degrees scene goes from 66.6 to 23.8 to 11.0 percent. The 29.0 degrees scene goes from 19.3 to 2.4 percent.
   - The WV03 and GE01 scenes change very little. They have 2.1 to 3.5 percent false alarms before resampling and 2.2 to 3.8 percent after.
   - Part of this is a shifted operating point. Part of it is real.
+  - These AUC values come from an earlier scoring script that is not in the kit. The rule may differ from F1 by about 0.001 in the 43.6 degree scene.
   - In the 43.6 degrees scene, AUC rises from 0.597 to 0.680 to 0.719. Recall at 10 percent false alarms rises from 0.20 to 0.24 to 0.31.
   - In the 29.0 degrees scene, AUC goes from 0.729 to 0.795. Recall at 10 percent false alarms goes from 0.32 to 0.51.
   - With your model, fine-tuning reaches AUC 0.82 in the 43.6 degrees scene. So resampling recovers about half of that gain for the released model, and it needs no label.
@@ -422,9 +423,9 @@ Each finding says what we found and where the README already says something abou
 - **xBD baseline.**
   - The pooled 0.821 is a pooled figure. No single event reaches it.
   - The maximum for one event is 0.703. The median damage F1 is 0.32.
-  - "Mexico damage F1 0.0" is based on one destroyed building in 38 pairs.
+  - The Mexico damage F1 of 0.0 is based on one destroyed building in 38 pairs.
   - Mexico is the only earthquake. It has 121 train pairs, 34 hold pairs and 38 test pairs.
-  - The xBD train, hold and test sets share the same ten events. So "model selection on hold" is in-distribution.
+  - The xBD train, hold and test sets share the same ten events. So model selection on the xBD hold split is in-distribution.
   - The value 0.234 is below every xBD event. The minimum is 0.248. So "at the low end" is not correct.
   - The tier3 of the mirror has 3,378 of 6,369 official pairs. The missing tiles seem to have no buildings.
   - So D1 uses 6,177 of 9,168 official training pairs. The model card gives the 6,177 pairs. It does not say that the official set has 9,168 pairs.
@@ -439,7 +440,7 @@ Each finding says what we found and where the README already says something abou
   - Fine-tuned draws call 129 to 171 of 501 destroyed buildings intact.
   - The "damaged" verdicts have a precision of 3 to 5 percent.
   - The intended use has no angle limit, but 71 percent of destroyed buildings are above 35 degrees.
-  - The in-app text "usable first screen for field teams" does not fit well with "rank areas, not label buildings".
+  - The in-app text "a usable first screen for field teams" does not fit well with the advice to rank areas and not label buildings.
 - **Controls for "local labels help" (run for this review, see F8 and F9).**
   - We tried two controls. One resamples the tiles to an xBD-like pixel size. The other is label-free BatchNorm adaptation.
   - Resampling recovers a third to a half of the within-scene ranking gain in the 43.6 degree scene. It needs no label.
@@ -529,7 +530,7 @@ We judged this area from the code and from local runs. Docker was not available 
 - **Statements that are not correct or are out of date.**
   - The README says that the angle groups hold 1 to 4 scenes each. The test half has 2, 3 and 2.
   - "37,714 buildings with image cover": the README's own definition gives 36,980.
-  - The in-app text "±30 pixels" and the `configs/default.yaml` text "~0 to 20 px": shifts reach 32.5.
+  - The in-app text "±30 pixels" and the `configs/default.yaml` text "observed shifts ~0-20 px": shifts reach 32.5.
   - "120 km²": the BRIGHT pixel sizes give about 115. This is our estimate.
   - Tile counts: the counts differ (1,113 / 1,114 / 1,105).
   - Destroyed buildings above 28 degrees: 420 against 421. The code threshold is 28.3 degrees or less.
@@ -537,7 +538,7 @@ We judged this area from the code and from local runs. Docker was not available 
   - The Maxar and Zenodo links: these links redirect or point to a concept record. The record is now v2.4.
 - **Claims without support.**
   - "every number in the report": the report is absent.
-  - "every building-level number can be recomputed without the images": the size bins need the GeoTIFF pixel size. A bounds approximation gives 47.7 and 8.9 percent against 47.3 and 8.8 percent.
+  - The README says that every building-level number can be recomputed on a CPU without the images or the models. The size bins need the GeoTIFF pixel size. A bounds approximation gives 47.7 and 8.9 percent against 47.3 and 8.8 percent.
   - The causal clause "learnt mostly from wind, flood and fire damage".
 - **Reproduce table.** The table omits `inspect_bright.py`, `make_pipeline_figure.py`, `make_split.py`, `d4_analysis.py` and `calibration_analysis.py`. It also omits figures 11 and 12.
 - **Label codes.** The README label table uses codes 1/2/3, but the CSVs use 0/1/2. There is no data dictionary.
@@ -550,7 +551,7 @@ We judged this area from the code and from local runs. Docker was not available 
 - **Figure 12.** This figure hardcodes two numbers. Its title says 38,951 buildings, but the plot shows 38,330.
 - **Figure 4.** The left panel has no x labels.
 - **Figures 10 and 14.** These figures use colour pairs that look close in a colour-blindness simulation.
-- **Gallery.** The contrast "snow fixed / oblique not fixed" also compares a seen scene with an unseen scene. The snow row comes from the scene that also has pool tiles. "Not fixed" is the minority outcome. It is 40 percent of buildings in draw 0 and 20 percent in draws 1 to 2. The caption gives no selection rule.
+- **Gallery.** The contrast between the snow scene (fixed) and the oblique scene (not fixed) also compares a seen scene with an unseen scene. The snow row comes from the scene that also has pool tiles. Not fixed is the minority outcome. It is 40 percent of buildings in draw 0 and 20 percent in draws 1 to 2. The caption gives no selection rule.
 - **Benchmark.** The benchmark times only `sess.run`. The "19 minutes" and "about an hour" values are model time only. D4 has the same architecture as D1. It is 17 percent slower than D1 in the same session.
 - **Registration pipeline.** Zero-padding after the shift removes 3.0 percent of the test-tile area. In the 43.6 degree scene, it removes 5.5 percent. Nearly all tiles get a second bilinear pass.
 
