@@ -180,7 +180,7 @@ Each finding says what we found and where the README already says something abou
 
 - The three scenes with the lowest false alarms are exactly the three non-WV02 scenes. All three cover one town (İslahiye).
 - Within İslahiye the angle changes nothing. The test-only values are 2.1, 3.5 and 2.6 percent.
-- The README gives 18.4% at 25–35°. This bin combines three values. They are 2.6 percent (WV03), 14.0 percent (WV02 at 34 degrees) and 20.1 percent (WV02 at 29 degrees).
+- The README gives 18.4 percent at 25 to 35 degrees. This bin combines three values. They are 2.6 percent (WV03), 14.0 percent (WV02 at 34 degrees) and 20.1 percent (WV02 at 29 degrees).
 - The Spearman rank correlation of false alarms with angle is 0.84. With native GSD it is 0.85. Angle and native GSD correlate at 0.99 (10 scenes).
 - The Maxar catalogue used by `find_maxar_post.py` lists more scenes than the ten that you used. It has four further WV02 scenes from 8 February (39.8 to 41.7 degrees) over four cities (649 tiles).
 - Also, for 774 of 1,113 tiles, two or more scenes within 10 days fully contain the tile. All 125 İslahiye tiles have three such scenes.
