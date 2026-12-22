@@ -18,7 +18,7 @@ import torch
 import torch.nn as nn
 import segmentation_models_pytorch as smp
 
-from qdlib import (DEVICE, CropSet, SiameseUNet, confusion, pixel_scores, to_tensor, worker_init, xbd_items, xbd_load, xbd_lut)
+from qdlib import (DEVICE, CropSet, SiameseUNet, confusion, load_checkpoint, pixel_scores, to_tensor, worker_init, xbd_items, xbd_load, xbd_lut)
 
 
 @torch.no_grad()
@@ -67,7 +67,7 @@ def main():
     lovasz = smp.losses.LovaszLoss(mode="multiclass", ignore_index=255)
     start, best = 0, -1.0
     if (out / "last.pt").exists():
-        ck = torch.load(out / "last.pt", map_location=DEVICE, weights_only=False)
+        ck = load_checkpoint(out / "last.pt")
         model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"]); sched.load_state_dict(ck["sched"])
         scaler.load_state_dict(ck["scaler"]); start, best = ck["epoch"] + 1, ck["best"]
         print(f"resumed at epoch {start}", flush=True)
@@ -95,7 +95,7 @@ def main():
         with open(out / "history.csv", "a", newline="") as f:
             wr = csv.DictWriter(f, fieldnames=["epoch", "loss", *val_s]); new and wr.writeheader()
             wr.writerow(dict(epoch=epoch, loss=run / len(dl), **val_s))
-    model.load_state_dict(torch.load(out / "best.pt", map_location=DEVICE))
+    model.load_state_dict(load_checkpoint(out / "best.pt"))
     overall, per_event = evaluate(model, test, lut, per_event=True)
     print("xBD test:", " ".join(f"{k} {v:.3f}" for k, v in overall.items()), flush=True)
     n_ev = collections.Counter(Path(s).name.rsplit("_", 1)[0] for s in test)

@@ -30,7 +30,15 @@ MEAN = np.array([0.485, 0.456, 0.406], np.float32) * 255
 STD = np.array([0.229, 0.224, 0.225], np.float32) * 255
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 # results/ of the project clone. This kit lives in docs/external_review/reproduction/train/ of that clone.
-REPO_RESULTS = Path(os.environ.get("QD_REPO_RESULTS", Path(__file__).resolve().parents[4] / "results"))
+def _default_repo_results():
+    """The results folder of the project: QD_REPO_RESULTS, or four folders above this file if the kit sits inside a clone."""
+    if os.environ.get("QD_REPO_RESULTS"):
+        return Path(os.environ["QD_REPO_RESULTS"])
+    parents = Path(__file__).resolve().parents
+    return parents[4] / "results" if len(parents) > 4 else Path("results")
+
+
+REPO_RESULTS = _default_repo_results()
 
 
 def to_tensor(img):
@@ -52,9 +60,23 @@ class SiameseUNet(nn.Module):
         return self.head(self.decoder(*feats) if self.varargs else self.decoder(feats))
 
 
+def load_checkpoint(path, device=DEVICE):
+    """Load a checkpoint with the restricted unpickler of PyTorch (tensors, numbers and plain containers only).
+
+    A file that needs full unpickling is refused. If you trust the file, set QD_TRUST_CHECKPOINTS=1 and try again.
+    """
+    try:
+        return torch.load(path, map_location=device, weights_only=True)
+    except Exception as err:
+        if os.environ.get("QD_TRUST_CHECKPOINTS") != "1":
+            raise RuntimeError(f"{path}: the restricted loader refused this file ({err}). "
+                               "If you trust the file, set QD_TRUST_CHECKPOINTS=1.") from err
+        return torch.load(path, map_location=device, weights_only=False)
+
+
 def load_model(path, device=DEVICE):
     m = SiameseUNet().to(device)
-    sd = torch.load(path, map_location=device, weights_only=False)
+    sd = load_checkpoint(path, device)
     m.load_state_dict(sd["model"] if isinstance(sd, dict) and "model" in sd else sd)
     return m.eval()
 
@@ -125,6 +147,8 @@ def pixel_scores(cm):
 class Tiles:
     def __init__(self, pkg, repo_results=REPO_RESULTS):
         self.pkg = Path(pkg)
+        if not (Path(repo_results) / "split" / "tiles.csv").exists():
+            raise FileNotFoundError(f"{Path(repo_results) / 'split' / 'tiles.csv'} not found. Set QD_REPO_RESULTS to the results folder of the project clone.")
         info = read_csv(Path(repo_results) / "split" / "tiles.csv")
         self.info = {r["tile"]: r for r in info}
         self.split = {r["tile"]: r["split"] for r in read_csv(Path(repo_results) / "split" / "turkey_split.csv")}

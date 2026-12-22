@@ -91,6 +91,13 @@ def main():
     done_path = out / "done_tiles.txt"      # a tile is listed here only after all of its rows are written
     if done_path.exists():
         done = set(done_path.read_text().split())
+    if res_path.exists():        # a run that stopped inside a tile leaves partial rows. Drop them, the tile is done again below.
+        keep = [r for r in read_csv(res_path) if r["tile"] in done]
+        if len(keep) != len(read_csv(res_path)):
+            import csv as _csv
+            with open(res_path, "w", newline="", encoding="utf-8") as _f:
+                _w = _csv.DictWriter(_f, fieldnames=list(read_csv(res_path)[0]))
+                _w.writeheader(); _w.writerows(keep)
     jobs = []
     for t in sorted(tiles):
         chosen = tiles[t]["catalog_id"]
@@ -153,7 +160,8 @@ def summarize(out: Path):
     import random
     rows = read_csv(out / "pairs.csv")
     lab = {}
-    for r in read_csv(out.parent / "scene_labels.csv") if (out.parent / "scene_labels.csv").exists() else []:
+    labels = next((p for p in (Path(__file__).resolve().parent / "scene_labels.csv", out.parent / "scene_labels.csv") if p.exists()), None)
+    for r in read_csv(labels) if labels else []:
         lab[r["catalog_id"]] = r["label"]
     groups = collections.defaultdict(list)
     for r in rows:
