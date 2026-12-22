@@ -6,9 +6,9 @@ The folder only adds new files. It does not change any file of the project.
 
 ## Files
 
-- `REVIEW_SHORT.md`: a two page summary. Read this first.
+- `REVIEW_SHORT.md`: a short summary. Read this first.
 - `REVIEW_FULL.md`: the full review. It has the evidence for each finding and the appendices.
-- `reproduction/`: the scripts, the small result tables and the logs from the second run.
+- `reproduction/`: the scripts and the small result tables from the second run.
 
 ## What the second run did
 
