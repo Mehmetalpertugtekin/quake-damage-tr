@@ -10,7 +10,7 @@ same terms.
 |---|---|
 | `d1_xbd_zero_shot.onnx` | trained on xBD only (D1); used zero-shot on Türkiye (D2) |
 | `d3_turkey_k200_full.onnx` | the D1 model fine-tuned on 200 local Türkiye tiles, all layers (D3, draw 0) |
-| `d4_minor_intact.onnx` | trained on xBD only, with xBD *minor damage* as intact (D4, the BRIGHT convention); zero-shot false alarms 16.2% |
+| `d4_minor_intact.onnx` | trained on xBD only, with xBD *minor damage* as intact (D4, one training run); zero-shot false alarms 16.2%, not reproduced in an independent repeat |
 
 ## Model
 
@@ -53,7 +53,7 @@ scored as the model sees them (leaving them out: `results/coverage_sensitivity/s
 |---|---|---|---|
 | xView2-style score, 3 classes (pixel level) | 0.821 (pooled; single events 0.25–0.70) | 0.234 | 0.376 ± 0.007 |
 | damage F1 (buildings) | – | 0.066 | 0.143 ± 0.017 |
-| destroyed recall | – | 0.701 | 0.528 ± 0.050 |
+| destroyed recall | – | 0.701 | 0.528 ± 0.049 |
 | destroyed precision | – | 0.024 | 0.097 ± 0.020 |
 | false-alarm rate | – | 37.7% | 6.7 ± 2.5% |
 
@@ -64,11 +64,30 @@ False-alarm rate by post-event image angle (off-nadir):
 | zero-shot | 2.7% | 18.4% | 70.2% |
 | fine-tuned k = 200 | 0.8 ± 0.3% | 0.5 ± 0.2% | 16.2 ± 6.0% |
 
-Sources: `results/d1_siamese_r34/test_xbd.csv`, `results/d1_siamese_r34/test_turkey.csv`,
+By post-event scene (7 in the test half; D3 is the mean of the 3 draws):
+
+| scene angle | intact | destroyed | zero-shot: false alarms / recall | fine-tuned: false alarms / recall |
+|---|---|---|---|---|
+| 6.0° | 1,692 | 40 | 2.1% / 0.42 | 0.7% / 0.38 |
+| 23.1° | 1,324 | 21 | 3.5% / 0.52 | 0.8% / 0.22 |
+| 27.8° | 1,089 | 20 | 2.6% / 0.75 | 0.5% / 0.48 |
+| 29.2° | 16,598 | 65 | 20.1% / 0.42 | 0.5% / 0.11 |
+| 34.0° | 2,126 | 1 | 14.0% / 1.00 | 0.6% / 0.33 |
+| 43.6° | 11,783 | 340 | 66.9% / 0.79 | 19.9% / 0.65 |
+| 44.2° | 3,217 | 14 | 82.3% / 1.00 | 2.6% / 0.36 |
+| **all 7 scenes** | 37,829 | 501 | 37.7% / 0.70 | 6.7% / 0.53 |
+| **without the 43.6° scene** | 26,046 | 161 | 24.5% / 0.53 | 0.8% / 0.26 |
+
+The released D3 file is draw 0, whose false-alarm rate is 10.2%, the highest of the three draws.
+
+Sources: `results/scene_sensitivity/summary.json`, `results/d1_siamese_r34/test_xbd.csv`, `results/d1_siamese_r34/test_turkey.csv`,
 `results/d3_finetune/summary.csv`.
 
 ## Known limitations
 
+- **One training run.** D1 and D4 were each trained once. In an independent repeat ([external review](https://github.com/Mehmetalpertugtekin/quake-damage-tr/pull/1)),
+  five D1 runs gave 20–33% zero-shot false alarms (37.7% here) and four D4 runs 29–44% (16.2% here).
+- **Recall rests on one scene.** Without the 43.6° scene, recall is 0.53 zero-shot and 0.26 fine-tuned.
 - **Image angle and snow dominate the errors.** Above 35° off-nadir, and on the snowy 10 February scene,
   the zero-shot model calls most intact buildings destroyed. Fine-tuning removes most of these false
   alarms but not all (figure 10, row 3).
@@ -82,7 +101,8 @@ Sources: `results/d1_siamese_r34/test_xbd.csv`, `results/d1_siamese_r34/test_tur
 - **Registration.** Post-event images were shifted onto the pre-event grid by an automatic method
   (median error 3.0 px but mean 9.0 px on 7 fixed control points; the 3 points in tiles aligned from
   distant neighbours are off by up to 27 px, worse than one shift per scene); remaining shifts add errors on
-  small buildings.
+  small buildings. 214 of 1,113 tiles, 155 of them in the 43.6° scene, end at the ±32.5 px search limit, so
+  their true shift may be larger.
 - **One event, one region, ten scenes.** Results hold for this earthquake, these scenes and the BRIGHT
   labelling rules; they are not a guarantee for other cities or sensors. The angle effect is an association
   across ten post-event scenes, one of which holds 340 of the 501 destroyed test buildings.
@@ -95,8 +115,8 @@ Sources: `results/d1_siamese_r34/test_xbd.csv`, `results/d1_siamese_r34/test_tur
 Wrong *destroyed* calls can send help to the wrong place, and wrong *intact* calls can hide people in
 need. The demo therefore shows a reliability notice on oblique or snowy tiles and the report recommends
 human review of every destroyed call. The imagery is non-commercial (CC BY-NC 4.0), so the models and
-outputs may only be used non-commercially. No personal data is used; images show buildings at about
-0.3 m resolution, not people.
+outputs may only be used non-commercially. No personal data is used; images show buildings on a grid of
+about 0.3 m (several scenes were taken at a coarser native resolution), not people.
 
 ## Data and licences
 

@@ -7,6 +7,7 @@ documents fails CI instead of drifting silently.
 import csv
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,8 @@ DOCS = {name: (ROOT / name).read_text(encoding="utf-8") for name in ("README.md"
 _spec = importlib.util.spec_from_file_location("coverage_sensitivity", ROOT / "scripts" / "coverage_sensitivity.py")
 cs = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cs)
+sys.path.insert(0, str(ROOT / "scripts"))
+import scene_sensitivity as ss  # noqa: E402
 
 
 def rows(path):
@@ -111,3 +114,50 @@ def test_coverage_sensitivity_in_readme(sensitivity):
     quoted(f"{pct(d3['all']['false_alarm_rate'])} → {pct(d3['covered_only']['false_alarm_rate'])}", "README.md")
     quoted(f"{d2['all']['destroyed_recall']:.2f} → {d2['covered_only']['destroyed_recall']:.2f}", "README.md")
     quoted(f"{d3['all']['destroyed_recall']:.2f} → {d3['covered_only']['destroyed_recall']:.2f}", "README.md")
+
+
+def table_row(doc, label):
+    """Cells after the first one of the only table row in a document that starts with this label."""
+    found = [line for line in DOCS[doc].splitlines() if line.startswith(f"| {label} |")]
+    assert len(found) == 1, f"{doc}: expected one row {label!r}, found {len(found)}"
+    return [c.strip() for c in found[0].strip().strip("|").split("|")][1:]
+
+
+@pytest.mark.parametrize("doc,false_alarm_label", [("README.md", "intact called destroyed"), ("MODEL_CARD.md", "false-alarm rate")])
+def test_result_table_cell_by_cell(doc, false_alarm_label):
+    """Exact cells, so a changed number is found even if the right one still stands elsewhere in the text."""
+    runs = [r for r in rows(RES / "d3_finetune" / "results.csv") if r["k"] == "200" and r["mode"] == "full"]
+    zero = next(r for r in rows(RES / "d3_finetune" / "results.csv") if r["mode"] == "zero-shot")
+    assert len(runs) == 3
+    for label, column in (("damage F1 (buildings)", "bld_f1_dmg"), ("destroyed recall", "bld_recall_destroyed"),
+                          ("destroyed precision", "bld_precision_destroyed")):
+        m, sd = mean_sd([float(r[column]) for r in runs])
+        assert table_row(doc, label) == ["–", f"{float(zero[column]):.3f}", f"{m:.3f} ± {sd:.3f}"]
+    m, sd = mean_sd([float(r["false_alarm_rate"]) for r in runs])
+    assert table_row(doc, false_alarm_label) == ["–", pct(float(zero["false_alarm_rate"])), f"{100 * m:.1f} ± {100 * sd:.1f}%"]
+
+
+@pytest.fixture(scope="module")
+def scenes():
+    return ss.compute(ROOT)
+
+
+def test_saved_scene_summary_is_current(scenes):
+    saved = json.loads((RES / "scene_sensitivity" / "summary.json").read_text(encoding="utf-8"))
+    assert saved == scenes, "rerun scripts/scene_sensitivity.py"
+
+
+def test_scene_tables(scenes):
+    def cells(r, m):
+        return f"{pct(r[m]['false_alarm_rate'])} / {r[m]['destroyed_recall']:.2f}"
+
+    for doc in DOCS:
+        for r in scenes["per_scene"].values():
+            assert table_row(doc, f"{r['off_nadir']:.1f}°") == [f"{r['intact']:,}", str(r["destroyed"]), cells(r, "D2"), cells(r, "D3")]
+        for label, key in (("**all 7 scenes**", "all_scenes"), ("**without the 43.6° scene**", "without_largest_scene")):
+            assert table_row(doc, label)[2:] == [cells(scenes[key], "D2"), cells(scenes[key], "D3")]
+    assert all(r["D3"]["false_alarm_rate"] < r["D2"]["false_alarm_rate"] for r in scenes["per_scene"].values())
+    fa = scenes["change_from_zero_shot"]["D3"]["false_alarm_rate"]
+    hi, lo = fa["scene_interval"]
+    quoted(f"is {-100 * fa['difference']:.1f} points with a range of {-100 * lo:.1f} to {-100 * hi:.1f}", "README.md")
+    quoted(f"{scenes['registration_at_search_limit']['tiles']} of ", "MODEL_CARD.md")
