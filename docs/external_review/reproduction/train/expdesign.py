@@ -10,6 +10,15 @@ import random
 from pathlib import Path
 
 
+def repo_results():
+    """The results folder of the project clone: QD_REPO_RESULTS, or four folders above this file if the kit sits inside a clone."""
+    import os
+    if os.environ.get("QD_REPO_RESULTS"):
+        return Path(os.environ["QD_REPO_RESULTS"])
+    parents = Path(__file__).resolve().parents
+    return parents[4] / "results" if len(parents) > 4 else Path("results")
+
+
 def tile_xy_flat(info):
     """Tile centre in metres with a flat approximation. Used only when PROJ is not available."""
     lat = (float(info["south"]) + float(info["north"])) / 2
@@ -18,7 +27,7 @@ def tile_xy_flat(info):
 
 
 def tile_xy(info):
-    """Tile centre in metres in UTM zone 37N (EPSG:32637). All tiles lie between 36 and 38 degrees east."""
+    """Tile centre in metres in UTM zone 37N (EPSG:32637). The tiles lie between 36.1 and 38.4 degrees east, inside the zone (36 to 42)."""
     lat = (float(info["south"]) + float(info["north"])) / 2
     lon = (float(info["west"]) + float(info["east"])) / 2
     try:

@@ -29,6 +29,7 @@ def test_stratified_draw_keeps_destroyed_tiles_in_every_draw():
 
 
 def test_utm_distance_agrees_with_the_flat_estimate_within_two_percent():
+    pytest.importorskip("rasterio")          # without PROJ the function falls back to the flat estimate and the test would compare it with itself
     a = dict(south=37.0, north=37.001, west=36.60, east=36.601)
     b = dict(south=37.0, north=37.001, west=36.61, east=36.611)
     (x1, y1), (x2, y2) = ex.tile_xy(a), ex.tile_xy(b)

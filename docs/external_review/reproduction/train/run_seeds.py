@@ -15,12 +15,29 @@ import argparse
 import os
 import queue
 import shlex
+import signal
 import subprocess
 import sys
 import threading
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+STOP = threading.Event()          # set by Ctrl-C or SIGTERM. No new job starts, and running jobs are ended.
+RUNNING: list = []                # the child processes that run now
+
+
+def check_inputs(a):
+    """Problems that would waste an hour of training. Returns a list of messages. An empty list means that the inputs look right."""
+    from expdesign import repo_results
+    problems = []
+    res = repo_results()
+    if not (res / "split" / "tiles.csv").exists():
+        problems.append(f"{res / 'split' / 'tiles.csv'} not found. Set QD_REPO_RESULTS to the results folder of the project clone.")
+    if not (Path(a.xbd) / "train").exists():
+        problems.append(f"{Path(a.xbd) / 'train'} not found. Run xbd_prep.py first, or fix --xbd.")
+    if not (Path(a.pkg) / "pre").exists():
+        problems.append(f"{Path(a.pkg) / 'pre'} not found. Fix --pkg. It must have pre/, post/, target/ and tiles.csv.")
+    return problems
 
 
 def jobs_for(arms, seeds):
@@ -52,7 +69,13 @@ def run_job(job, gpu, a, log):
     for name, cmd in (("train", train), ("score", score)):
         log(f"[{tag}] gpu {gpu}: {name}")
         with open(run / f"{name}.log", "a") as f:
-            code = subprocess.call(cmd, env=env, stdout=f, stderr=subprocess.STDOUT)
+            proc = subprocess.Popen(cmd, env=env, stdout=f, stderr=subprocess.STDOUT)
+            RUNNING.append(proc)
+            code = proc.wait()
+            RUNNING.remove(proc)
+        if STOP.is_set():
+            log(f"[{tag}] stopped. Run the same command again to resume.")
+            return False
         if code != 0:
             log(f"[{tag}] {name} failed with exit code {code}. See {run / (name + '.log')}")
             return False
@@ -69,6 +92,10 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     jobs = jobs_for(a.arms, a.seeds)
+    if not a.dry_run:
+        problems = check_inputs(a)
+        if problems:
+            print("\n".join(problems)); sys.exit(2)
     if a.dry_run:
         for job in jobs:
             tag, _, summary, train, score = commands_for(job, a)
@@ -85,7 +112,7 @@ def main():
             print(msg, flush=True)
 
     def worker(gpu):
-        while True:
+        while not STOP.is_set():
             try:
                 job = q.get_nowait()
             except queue.Empty:
@@ -93,8 +120,18 @@ def main():
             if not run_job(job, gpu, a, log):
                 failed.append(job)
 
+    def stop(signum, frame):
+        STOP.set()
+        for p in list(RUNNING):
+            p.terminate()
+
+    signal.signal(signal.SIGINT, stop); signal.signal(signal.SIGTERM, stop)
     threads = [threading.Thread(target=worker, args=(g,)) for g in a.gpus]
-    [t.start() for t in threads]; [t.join() for t in threads]
+    [t.start() for t in threads]
+    while any(t.is_alive() for t in threads):          # the main thread waits in short steps, so that it can see a signal
+        [t.join(timeout=1) for t in threads]
+    if STOP.is_set():
+        print("stopped by a signal. Run the same command again to resume."); sys.exit(130)
     if failed:
         print("failed jobs:", failed)
     subprocess.call([sys.executable, str(HERE / "summarize_seeds.py"), "--dir", str(Path(a.out) / "exp"), "--arms", *a.arms,

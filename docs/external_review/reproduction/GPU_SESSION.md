@@ -16,10 +16,10 @@ All commands are in this folder. The times below are estimates from our own runs
 
 ## Hours 0 to 1: setup
 
-1. Clone the project and this kit. Follow the Setup section of `README.md`.
+1. Clone the project and this kit. Follow the Setup section of `README.md`. Then set three variables: `export KIT=<folder of this kit>`, `export REPO=~/quake-damage-tr` and `export QD_REPO_RESULTS=$REPO/results`.
 2. Install the training packages from `requirements-train.txt` of the project. Also install `pyarrow` and `opencv-python-headless`.
-3. Run the tests of the kit: `python -m pytest docs/external_review/reproduction/tests`. All tests must pass before you start a long job.
-4. Download the xBD data: `python train/xbd_prep.py --out ./xbd`. This is about 24 GB.
+3. Run the tests of the kit: `python -m pytest $KIT/tests`. All tests must pass before you start a long job.
+4. Download the xBD data: `python $KIT/train/xbd_prep.py --out ~/xbd`. This is about 24 GB.
 5. Check the plan without training: `python train/run_seeds.py ... --dry-run`.
 
 ## Hours 1 to 7: seeds
@@ -33,8 +33,9 @@ python run_seeds.py --xbd ~/xbd --pkg ~/quake_work/pkg --out ~/seed_study \
 ```
 
 - Every job trains one model for 20 epochs and then scores it on all tiles.
-- One D1 run took about one hour on one RTX 4090 in our tests. Five seeds of both arms are ten jobs, so about five hours on two GPUs.
-- The command skips finished jobs. If it stops, run the same command again.
+- In our earlier runs, one D1 run took about one hour on one RTX 4090. This is an estimate, and we kept no timing log. Five seeds of both arms are ten jobs. Plan at least five hours on two GPUs, and more for scoring.
+- The command skips finished jobs. If it stops, run the same command again. Stop it with Ctrl-C or `kill`. It then ends the running jobs and starts no new one.
+- The command checks the folders first. It names every missing folder before it starts.
 - Logs are in `~/seed_study/runs/<arm>_s<seed>/`. Read `train.log` first if a job fails.
 - The runner orders the jobs by seed. A stopped study still has pairs of D1 and D4.
 

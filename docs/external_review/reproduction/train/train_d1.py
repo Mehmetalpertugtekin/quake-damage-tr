@@ -18,7 +18,8 @@ import torch
 import torch.nn as nn
 import segmentation_models_pytorch as smp
 
-from qdlib import (DEVICE, CropSet, SiameseUNet, confusion, load_checkpoint, pixel_scores, to_tensor, worker_init, xbd_items, xbd_load, xbd_lut)
+from qdlib import (DEVICE, CropSet, SiameseUNet, confusion, load_checkpoint, pixel_scores, save_atomic, to_tensor, worker_init, xbd_items, xbd_load,
+                   xbd_lut)
 
 
 @torch.no_grad()
@@ -89,8 +90,8 @@ def main():
         val_s = evaluate(model, val, lut)
         print(f"epoch {epoch}: loss {run / len(dl):.4f} | val " + " ".join(f"{k} {v:.3f}" for k, v in val_s.items()) + f" | {time.time() - t0:.0f}s", flush=True)
         if val_s["xview2"] > best:
-            best = val_s["xview2"]; torch.save(model.state_dict(), out / "best.pt")
-        torch.save(dict(model=model.state_dict(), opt=opt.state_dict(), sched=sched.state_dict(), scaler=scaler.state_dict(), epoch=epoch, best=best), out / "last.pt")
+            best = float(val_s["xview2"]); save_atomic(model.state_dict(), out / "best.pt")      # a plain float, so that the restricted loader accepts last.pt
+        save_atomic(dict(model=model.state_dict(), opt=opt.state_dict(), sched=sched.state_dict(), scaler=scaler.state_dict(), epoch=epoch, best=float(best)), out / "last.pt")
         new = not (out / "history.csv").exists()
         with open(out / "history.csv", "a", newline="") as f:
             wr = csv.DictWriter(f, fieldnames=["epoch", "loss", *val_s]); new and wr.writeheader()

@@ -25,20 +25,13 @@ import torch.nn as nn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # folder with common.py
 from common import building_rows, rates, read_csv, write_csv  # noqa: E402
+from expdesign import repo_results  # noqa: E402
 
 MEAN = np.array([0.485, 0.456, 0.406], np.float32) * 255
 STD = np.array([0.229, 0.224, 0.225], np.float32) * 255
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 # results/ of the project clone. This kit lives in docs/external_review/reproduction/train/ of that clone.
-def _default_repo_results():
-    """The results folder of the project: QD_REPO_RESULTS, or four folders above this file if the kit sits inside a clone."""
-    if os.environ.get("QD_REPO_RESULTS"):
-        return Path(os.environ["QD_REPO_RESULTS"])
-    parents = Path(__file__).resolve().parents
-    return parents[4] / "results" if len(parents) > 4 else Path("results")
-
-
-REPO_RESULTS = _default_repo_results()
+REPO_RESULTS = repo_results()
 
 
 def to_tensor(img):
@@ -72,6 +65,14 @@ def load_checkpoint(path, device=DEVICE):
             raise RuntimeError(f"{path}: the restricted loader refused this file ({err}). "
                                "If you trust the file, set QD_TRUST_CHECKPOINTS=1.") from err
         return torch.load(path, map_location=device, weights_only=False)
+
+
+def save_atomic(obj, path):
+    """torch.save in one step. A run that is killed during the save leaves the old file, never half a file."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    torch.save(obj, tmp)
+    os.replace(tmp, path)
 
 
 def load_model(path, device=DEVICE):

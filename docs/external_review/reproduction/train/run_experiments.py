@@ -15,11 +15,10 @@ import zlib
 import time
 from pathlib import Path
 
-import numpy as np
 import torch
 
 from expdesign import append, done_tags, outside_buffer, sample_tiles, tile_xy
-from qdlib import Tiles, adapt_bn, evaluate_tiles, finetune, load_model, read_csv, summarize, write_csv
+from qdlib import Tiles, adapt_bn, evaluate_tiles, finetune, load_model, summarize, write_csv
 
 
 def main():

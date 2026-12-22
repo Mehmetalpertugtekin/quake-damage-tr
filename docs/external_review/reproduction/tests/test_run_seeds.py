@@ -29,3 +29,35 @@ def test_finished_job_is_skipped(tmp_path):
     summary.parent.mkdir(parents=True); summary.write_text("tag\n")
     msgs = []
     assert rs.run_job(("d1", 47), 0, args(tmp_path), msgs.append) is True and "skipped" in msgs[0]
+
+
+def test_inputs_check_names_every_missing_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("QD_REPO_RESULTS", str(tmp_path / "nowhere"))
+    a = SimpleNamespace(xbd=str(tmp_path / "xbd"), pkg=str(tmp_path / "pkg"))
+    problems = rs.check_inputs(a)
+    assert len(problems) == 3 and "QD_REPO_RESULTS" in problems[0]
+    (tmp_path / "nowhere/split").mkdir(parents=True); (tmp_path / "nowhere/split/tiles.csv").write_text("tile\n")
+    (tmp_path / "xbd/train").mkdir(parents=True); (tmp_path / "pkg/pre").mkdir(parents=True)
+    assert rs.check_inputs(a) == []
+
+
+def test_stop_ends_the_running_job_and_starts_no_new_one(tmp_path, monkeypatch):
+    import sys
+    import threading
+    import time
+    sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
+    monkeypatch.setattr(rs, "commands_for", lambda job, a: ("t", tmp_path / "run", tmp_path / "exp" / "s.csv", sleeper, sleeper))
+    rs.STOP.clear(); msgs = []
+    result = []
+    t = threading.Thread(target=lambda: result.append(rs.run_job(("d1", 1), 0, args(tmp_path), msgs.append)))
+    t.start()
+    for _ in range(50):
+        if rs.RUNNING:
+            break
+        time.sleep(0.1)
+    rs.STOP.set()
+    for p in list(rs.RUNNING):
+        p.terminate()
+    t.join(timeout=10)
+    rs.STOP.clear()
+    assert not t.is_alive() and result == [False] and any("stopped" in m for m in msgs)

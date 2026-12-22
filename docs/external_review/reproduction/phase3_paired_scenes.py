@@ -28,7 +28,8 @@ import rasterio
 from rasterio.enums import Resampling
 from rasterio.vrt import WarpedVRT
 
-from common import MODEL_FILES, add_repo_to_path, building_rows, make_session, probabilities, read_csv, read_ref, read_rgb, write_csv
+from common import (MODEL_FILES, add_repo_to_path, building_rows, keep_rows_of_tiles, make_session, probabilities, read_csv, read_ref, read_rgb,
+                    write_csv)
 
 CAND = None
 
@@ -91,13 +92,7 @@ def main():
     done_path = out / "done_tiles.txt"      # a tile is listed here only after all of its rows are written
     if done_path.exists():
         done = set(done_path.read_text().split())
-    if res_path.exists():        # a run that stopped inside a tile leaves partial rows. Drop them, the tile is done again below.
-        keep = [r for r in read_csv(res_path) if r["tile"] in done]
-        if len(keep) != len(read_csv(res_path)):
-            import csv as _csv
-            with open(res_path, "w", newline="", encoding="utf-8") as _f:
-                _w = _csv.DictWriter(_f, fieldnames=list(read_csv(res_path)[0]))
-                _w.writeheader(); _w.writerows(keep)
+    keep_rows_of_tiles(res_path, done)        # a run that stopped inside a tile leaves partial rows. Drop them. The tile is done again below.
     jobs = []
     for t in sorted(tiles):
         chosen = tiles[t]["catalog_id"]
