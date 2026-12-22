@@ -1,0 +1,560 @@
+{
+ "d1_xbd_zero_shot/all": {
+  "old": {
+   "buildings": 11387,
+   "intact": 10888,
+   "destroyed": 231,
+   "false_alarm_rate": 0.6695444526083761,
+   "recall": 0.7792207792207793,
+   "precision": 0.023529411764705882
+  },
+  "new": {
+   "buildings": 11387,
+   "intact": 10888,
+   "destroyed": 231,
+   "false_alarm_rate": 0.646399706098457,
+   "recall": 0.7662337662337663,
+   "precision": 0.023944805194805196
+  },
+  "changed_verdicts": 1288,
+  "per_scene": {
+   "10300100E18CB600": {
+    "old": {
+     "buildings": 113,
+     "intact": 113,
+     "destroyed": 0,
+     "false_alarm_rate": 0.1504424778761062,
+     "recall": NaN,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 113,
+     "intact": 113,
+     "destroyed": 0,
+     "false_alarm_rate": 0.1592920353982301,
+     "recall": NaN,
+     "precision": 0.0
+    }
+   },
+   "10300100E2226200": {
+    "old": {
+     "buildings": 212,
+     "intact": 212,
+     "destroyed": 0,
+     "false_alarm_rate": 0.07075471698113207,
+     "recall": NaN,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 212,
+     "intact": 212,
+     "destroyed": 0,
+     "false_alarm_rate": 0.08018867924528301,
+     "recall": NaN,
+     "precision": 0.0
+    }
+   },
+   "10300100E26DC400": {
+    "old": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.07692307692307693,
+     "recall": NaN,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.1048951048951049,
+     "recall": NaN,
+     "precision": 0.0
+    }
+   },
+   "10300100E29F9100": {
+    "old": {
+     "buildings": 1481,
+     "intact": 1460,
+     "destroyed": 10,
+     "false_alarm_rate": 0.8678082191780822,
+     "recall": 1.0,
+     "precision": 0.007776049766718507
+    },
+    "new": {
+     "buildings": 1481,
+     "intact": 1460,
+     "destroyed": 10,
+     "false_alarm_rate": 0.8541095890410959,
+     "recall": 1.0,
+     "precision": 0.007898894154818325
+    }
+   },
+   "10300500D9F8CC00": {
+    "old": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.6674107142857143,
+     "recall": 0.7692307692307693,
+     "precision": 0.026894478721721248
+    },
+    "new": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.6407366071428572,
+     "recall": 0.755656108597285,
+     "precision": 0.02748518762343647
+    }
+   }
+  }
+ },
+ "d1_xbd_zero_shot/test": {
+  "old": {
+   "buildings": 10161,
+   "intact": 9674,
+   "destroyed": 224,
+   "false_alarm_rate": 0.670250155054786,
+   "recall": 0.7723214285714286,
+   "precision": 0.025318308210156595
+  },
+  "new": {
+   "buildings": 10161,
+   "intact": 9674,
+   "destroyed": 224,
+   "false_alarm_rate": 0.6452346495761836,
+   "recall": 0.7589285714285714,
+   "precision": 0.025816249050873197
+  },
+  "changed_verdicts": 1235,
+  "per_scene": {
+   "10300100E26DC400": {
+    "old": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.07692307692307693,
+     "recall": NaN,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.1048951048951049,
+     "recall": NaN,
+     "precision": 0.0
+    }
+   },
+   "10300100E29F9100": {
+    "old": {
+     "buildings": 580,
+     "intact": 571,
+     "destroyed": 3,
+     "false_alarm_rate": 0.8633975481611208,
+     "recall": 1.0,
+     "precision": 0.005988023952095809
+    },
+    "new": {
+     "buildings": 580,
+     "intact": 571,
+     "destroyed": 3,
+     "false_alarm_rate": 0.851138353765324,
+     "recall": 1.0,
+     "precision": 0.006072874493927126
+    }
+   },
+   "10300500D9F8CC00": {
+    "old": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.6674107142857143,
+     "recall": 0.7692307692307693,
+     "precision": 0.026894478721721248
+    },
+    "new": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.6407366071428572,
+     "recall": 0.755656108597285,
+     "precision": 0.02748518762343647
+    }
+   }
+  }
+ },
+ "d3_turkey_k200_full/all": {
+  "old": {
+   "buildings": 11387,
+   "intact": 10888,
+   "destroyed": 231,
+   "false_alarm_rate": 0.26634827332843497,
+   "recall": 0.7792207792207793,
+   "precision": 0.05640864932623002
+  },
+  "new": {
+   "buildings": 11387,
+   "intact": 10888,
+   "destroyed": 231,
+   "false_alarm_rate": 0.24843864805290228,
+   "recall": 0.7835497835497836,
+   "precision": 0.060656836461126004
+  },
+  "changed_verdicts": 1585,
+  "per_scene": {
+   "10300100E18CB600": {
+    "old": {
+     "buildings": 113,
+     "intact": 113,
+     "destroyed": 0,
+     "false_alarm_rate": 0.04424778761061947,
+     "recall": NaN,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 113,
+     "intact": 113,
+     "destroyed": 0,
+     "false_alarm_rate": 0.035398230088495575,
+     "recall": NaN,
+     "precision": 0.0
+    }
+   },
+   "10300100E2226200": {
+    "old": {
+     "buildings": 212,
+     "intact": 212,
+     "destroyed": 0,
+     "false_alarm_rate": 0.0,
+     "recall": NaN,
+     "precision": NaN
+    },
+    "new": {
+     "buildings": 212,
+     "intact": 212,
+     "destroyed": 0,
+     "false_alarm_rate": 0.0,
+     "recall": NaN,
+     "precision": NaN
+    }
+   },
+   "10300100E26DC400": {
+    "old": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.013986013986013986,
+     "recall": NaN,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.013986013986013986,
+     "recall": NaN,
+     "precision": 0.0
+    }
+   },
+   "10300100E29F9100": {
+    "old": {
+     "buildings": 1481,
+     "intact": 1460,
+     "destroyed": 10,
+     "false_alarm_rate": 0.08972602739726028,
+     "recall": 0.6,
+     "precision": 0.043795620437956206
+    },
+    "new": {
+     "buildings": 1481,
+     "intact": 1460,
+     "destroyed": 10,
+     "false_alarm_rate": 0.0910958904109589,
+     "recall": 0.5,
+     "precision": 0.036231884057971016
+    }
+   },
+   "10300500D9F8CC00": {
+    "old": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.30825892857142856,
+     "recall": 0.7873303167420814,
+     "precision": 0.057105349524122086
+    },
+    "new": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.2863839285714286,
+     "recall": 0.7963800904977375,
+     "precision": 0.061971830985915494
+    }
+   }
+  }
+ },
+ "d3_turkey_k200_full/test": {
+  "old": {
+   "buildings": 10161,
+   "intact": 9674,
+   "destroyed": 224,
+   "false_alarm_rate": 0.29222658672731033,
+   "recall": 0.78125,
+   "precision": 0.05621586893671699
+  },
+  "new": {
+   "buildings": 10161,
+   "intact": 9674,
+   "destroyed": 224,
+   "false_alarm_rate": 0.27186272482943974,
+   "recall": 0.7901785714285714,
+   "precision": 0.060929432013769366
+  },
+  "changed_verdicts": 1543,
+  "per_scene": {
+   "10300100E26DC400": {
+    "old": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.013986013986013986,
+     "recall": NaN,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.013986013986013986,
+     "recall": NaN,
+     "precision": 0.0
+    }
+   },
+   "10300100E29F9100": {
+    "old": {
+     "buildings": 580,
+     "intact": 571,
+     "destroyed": 3,
+     "false_alarm_rate": 0.11033274956217162,
+     "recall": 0.3333333333333333,
+     "precision": 0.015625
+    },
+    "new": {
+     "buildings": 580,
+     "intact": 571,
+     "destroyed": 3,
+     "false_alarm_rate": 0.1085814360770578,
+     "recall": 0.3333333333333333,
+     "precision": 0.015873015873015872
+    }
+   },
+   "10300500D9F8CC00": {
+    "old": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.30825892857142856,
+     "recall": 0.7873303167420814,
+     "precision": 0.057105349524122086
+    },
+    "new": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.2863839285714286,
+     "recall": 0.7963800904977375,
+     "precision": 0.061971830985915494
+    }
+   }
+  }
+ },
+ "d4_minor_intact/all": {
+  "old": {
+   "buildings": 11387,
+   "intact": 10888,
+   "destroyed": 231,
+   "false_alarm_rate": 0.32999632623071273,
+   "recall": 0.6190476190476191,
+   "precision": 0.03728813559322034
+  },
+  "new": {
+   "buildings": 11387,
+   "intact": 10888,
+   "destroyed": 231,
+   "false_alarm_rate": 0.3271491550330639,
+   "recall": 0.6233766233766234,
+   "precision": 0.03780519821475453
+  },
+  "changed_verdicts": 1300,
+  "per_scene": {
+   "10300100E18CB600": {
+    "old": {
+     "buildings": 113,
+     "intact": 113,
+     "destroyed": 0,
+     "false_alarm_rate": 0.061946902654867256,
+     "recall": NaN,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 113,
+     "intact": 113,
+     "destroyed": 0,
+     "false_alarm_rate": 0.05309734513274336,
+     "recall": NaN,
+     "precision": 0.0
+    }
+   },
+   "10300100E2226200": {
+    "old": {
+     "buildings": 212,
+     "intact": 212,
+     "destroyed": 0,
+     "false_alarm_rate": 0.014150943396226415,
+     "recall": NaN,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 212,
+     "intact": 212,
+     "destroyed": 0,
+     "false_alarm_rate": 0.018867924528301886,
+     "recall": NaN,
+     "precision": 0.0
+    }
+   },
+   "10300100E26DC400": {
+    "old": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.04195804195804196,
+     "recall": NaN,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.055944055944055944,
+     "recall": NaN,
+     "precision": 0.0
+    }
+   },
+   "10300100E29F9100": {
+    "old": {
+     "buildings": 1481,
+     "intact": 1460,
+     "destroyed": 10,
+     "false_alarm_rate": 0.4945205479452055,
+     "recall": 0.4,
+     "precision": 0.005494505494505495
+    },
+    "new": {
+     "buildings": 1481,
+     "intact": 1460,
+     "destroyed": 10,
+     "false_alarm_rate": 0.5041095890410959,
+     "recall": 0.3,
+     "precision": 0.004043126684636119
+    }
+   },
+   "10300500D9F8CC00": {
+    "old": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.31863839285714285,
+     "recall": 0.6289592760180995,
+     "precision": 0.044969265609835
+    },
+    "new": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.31339285714285714,
+     "recall": 0.6380090497737556,
+     "precision": 0.046244670383732374
+    }
+   }
+  }
+ },
+ "d4_minor_intact/test": {
+  "old": {
+   "buildings": 10161,
+   "intact": 9674,
+   "destroyed": 224,
+   "false_alarm_rate": 0.3219971056439942,
+   "recall": 0.6205357142857143,
+   "precision": 0.04146778042959427
+  },
+  "new": {
+   "buildings": 10161,
+   "intact": 9674,
+   "destroyed": 224,
+   "false_alarm_rate": 0.31755220177796156,
+   "recall": 0.6294642857142857,
+   "precision": 0.04253393665158371
+  },
+  "changed_verdicts": 1206,
+  "per_scene": {
+   "10300100E26DC400": {
+    "old": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.04195804195804196,
+     "recall": NaN,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 143,
+     "intact": 143,
+     "destroyed": 0,
+     "false_alarm_rate": 0.055944055944055944,
+     "recall": NaN,
+     "precision": 0.0
+    }
+   },
+   "10300100E29F9100": {
+    "old": {
+     "buildings": 580,
+     "intact": 571,
+     "destroyed": 3,
+     "false_alarm_rate": 0.4448336252189142,
+     "recall": 0.0,
+     "precision": 0.0
+    },
+    "new": {
+     "buildings": 580,
+     "intact": 571,
+     "destroyed": 3,
+     "false_alarm_rate": 0.44833625218914186,
+     "recall": 0.0,
+     "precision": 0.0
+    }
+   },
+   "10300500D9F8CC00": {
+    "old": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.31863839285714285,
+     "recall": 0.6289592760180995,
+     "precision": 0.044969265609835
+    },
+    "new": {
+     "buildings": 9438,
+     "intact": 8960,
+     "destroyed": 221,
+     "false_alarm_rate": 0.31339285714285714,
+     "recall": 0.6380090497737556,
+     "precision": 0.046244670383732374
+    }
+   }
+  }
+ }
+}
