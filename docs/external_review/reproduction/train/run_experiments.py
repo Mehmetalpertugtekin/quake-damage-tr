@@ -72,6 +72,7 @@ def main():
     all_tiles = sorted(T.info)[: a.limit]
     pool = [t for t in all_tiles if T.split[t] == "pool"]; test = [t for t in all_tiles if T.split[t] == "test"]
     base = load_model(a.ckpt)
+    ck = Path(a.ckpt).parent.name or "ckpt"      # run folder of the checkpoint, so tags of different checkpoints never match
 
     if a.cmd == "zeroshot":
         rows = evaluate_tiles(base, T, all_tiles, dict(tag=a.tag))
@@ -94,7 +95,7 @@ def main():
         ksuf = "" if a.k == 200 else f"_k{a.k}"
         res_path = out / f"draws_{a.design}_{a.mode}{ksuf}_summary.csv"
         for d in range(a.first_draw, a.first_draw + a.draws):
-            tag = f"{a.design}_{a.mode}{ksuf}_d{d}"
+            tag = f"{ck}_{a.design}_{a.mode}{ksuf}_d{d}"
             if tag in done_tags(res_path):
                 continue
             t0 = time.time()
@@ -127,7 +128,7 @@ def main():
                 if np.min(np.hypot(hxy[:, 0] - x, hxy[:, 1] - y)) > 600:   # 600 m buffer around the held-out scene
                     ok.append(t)
             for d in range(a.first_draw, a.first_draw + a.draws):
-                tag = f"loso_{a.mode}_{sc[:12]}_d{d}"
+                tag = f"{ck}_loso_{a.mode}_{sc[:12]}_d{d}"
                 if tag in done_tags(res_path):
                     continue
                 t0 = time.time()

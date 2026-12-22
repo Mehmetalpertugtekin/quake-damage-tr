@@ -8,7 +8,7 @@ Each item tells you three things. It tells you what we found. It tells you if th
 
 - **False alarms.** The share of intact buildings that the model calls destroyed.
 - **Recall.** The share of destroyed buildings that the model calls destroyed.
-- **AUC.** A score for ranking quality. A value of 0.5 is chance. A value of 1.0 is perfect. We compute it inside one scene.
+- **AUC.** A score for ranking quality. A value of 0.5 is chance. A value of 1.0 is perfect. We compute it inside one scene, for destroyed against intact buildings.
 - **Zero-shot.** A model without any Türkiye training label.
 - **D1, D3 and D4.** D1 is trained on xBD only. D3 is D1 fine-tuned on 200 Türkiye tiles. D4 counts xBD minor damage as intact.
 - **Scene and tile.** A scene is one satellite image strip. A tile is one crop of it. The data has 10 scenes and 1,113 tiles.
@@ -51,7 +51,7 @@ On the Türkiye test half, false alarms were 20 to 33 percent. Recall was 0.49 t
 
 The ranking quality changed much less. Within-scene AUC was 0.67 to 0.73.
 
-Your run gave 37.7 percent false alarms and 0.70 recall. This is 4.8 points above our highest value. It is high, but it can happen. One training run is common in a graduation project. Our models are copies of your recipe. We do not have your checkpoints. Your run used seed 42, and our seed 42 copy gave 20.3 percent. So the same seed does not give the same result on another setup.
+Your run gave 37.7 percent false alarms and 0.70 recall. This is 4.8 points above our highest value. All five of our runs had lower false alarms than yours. You published one D1 run. More seeds would show the spread. Our models are copies of your recipe. We do not have your checkpoints. Your run used seed 42, and our seed 42 copy gave 20.3 percent. So the same seed does not give the same result on another setup.
 
 The README does not say this yet.
 
@@ -65,11 +65,11 @@ For all ten held-out scenes together, false alarms fell from 23 to 7 percent. Th
 
 The snow scene (44.2 degrees) went from 83 to 3 percent.
 
-The 43.6 degree scene went from 29 to 26 percent. Single draws gave 15 to 42 percent there. With your own released models, this scene went from 67 to 20 percent.
+The 43.6 degree scene went from 29 to 26 percent. Single draws gave 15 to 42 percent there. With your released models (draw 0), this scene went from 67 to 30 percent. The mean of your three draws is 20 percent.
 
 Ranking got better in the oblique WV02 scenes. In the 43.6 degree scene, the AUC rose from 0.65 to 0.79. It did not rise in the near vertical scenes.
 
-A frozen encoder gave 2 percent false alarms and recall 0.37. The ranking was the same. The README shows this mode in a figure, but not in the text.
+A frozen encoder gave 2 percent false alarms and recall 0.37. The AUC values differ by 0.012. The README shows this mode in a figure, but not in the text.
 
 ### 4. The intervals count tiles, not scenes
 
@@ -97,15 +97,15 @@ We ran a wider search of 60 pixels. On the affected tiles of that scene, it lowe
 
 The README does not say this yet.
 
-### 7. The angle result holds inside one sensor, but other factors mix with it
+### 7. The higher-angle image gives more false alarms, but other factors differ too
 
-We used the same tiles and the same labels. We changed only the image.
+We used the same tiles and the same labels. We changed the post-event image. The date, the resolution and the viewing direction also differ.
 
 A 29 degree WV02 scene gave 20 percent false alarms. A 40 degree WV02 scene gave 65 percent. A retrained model gave 7.5 percent and 27.8 percent. The rise is about half as large.
 
-WV03 and GE01 scenes at 6 to 28 degrees stayed at 2 to 6 percent.
+WV03 and GE01 scenes at 6 to 28 degrees stayed at 2 to 6 percent on the test tiles.
 
-Sensor, native resolution and town change together. We cannot separate them with ten scenes. WV02 images have 0.6 to 0.9 m native resolution. The tiles use a 0.31 m grid.
+Sensor, native resolution and town change together. We cannot separate them with ten scenes. WV02 images have 0.6 to 0.9 m native resolution. The tiles use a grid of 0.31 to 0.35 m.
 
 When we resampled the tiles to an xBD pixel size, most of the WV02 excess went away. Recall also fell, from 0.70 to 0.46 or less.
 
@@ -115,7 +115,7 @@ README lines 18 and 75 to 77 call the angle result an association. This is corre
 
 We trained D4 four times. The false alarms were 29 to 44 percent. The mean was 36 percent.
 
-Five D1 runs gave 20 to 33 percent. The mean was 26 percent. The difference has p about 0.07.
+Five D1 runs gave 20 to 33 percent. The mean was 26 percent. The difference has p about 0.07 when we mix all nine runs. When we pair the four shared seeds, p is 0.25. So the evidence is weak.
 
 Your released D4 gave 15.8 percent in our re-score, so that number is confirmed. Our four copies gave 29 to 44 percent. Your seed 42 gave 16.2 percent, and our seed 42 copy gave 37.3 percent. Four runs cannot show that your number is wrong.
 

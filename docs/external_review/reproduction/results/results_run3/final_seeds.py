@@ -1,5 +1,6 @@
 """Zero-shot comparison across retrained seeds: D1 (5 seeds) and D4 (up to 4 seeds) on the Türkiye test half."""
 import csv,collections,glob,numpy as np,os
+os.chdir(os.path.dirname(os.path.abspath(__file__)))   # the CSV files are next to this script
 def agg(path):
     ni=fa=nd=tp=0; per={}
     for r in csv.DictReader(open(path)):

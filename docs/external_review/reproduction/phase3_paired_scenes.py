@@ -88,8 +88,9 @@ def main():
         cands[r["tile"]].append(r)
     done = set()
     res_path = out / "pairs.csv"
-    if res_path.exists():
-        done = {r["tile"] for r in read_csv(res_path)}
+    done_path = out / "done_tiles.txt"      # a tile is listed here only after all of its rows are written
+    if done_path.exists():
+        done = set(done_path.read_text().split())
     jobs = []
     for t in sorted(tiles):
         chosen = tiles[t]["catalog_id"]
@@ -135,6 +136,8 @@ def main():
                                         cov_a=ra["coverage"], cov_b=rb["coverage"], rel_a=res[chosen][1]["reliable"], rel_b=info["reliable"],
                                         dx_a=res[chosen][1]["dx"], dy_a=res[chosen][1]["dy"], dx_b=info["dx"], dy_b=info["dy"]))
             f.flush()
+            with open(done_path, "a") as dp:
+                dp.write(tile + "\n")
             if k % 10 == 0 or k == len(jobs):
                 print(f"  {k}/{len(jobs)} tiles", flush=True)
     f.close()

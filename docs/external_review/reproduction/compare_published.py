@@ -42,7 +42,7 @@ def main():
     for model, (table, col) in MODEL_FILES.items():
         mine = load_predictions(Path(a.rescore), model)
         if not mine:
-            print(f"{model}: no rebuilt predictions found, skipped"); continue
+            print(f"{model}: no rebuilt predictions found. This is a failure."); ok_all = False; continue
         pub = collections.defaultdict(list)
         for r in read_csv(repo / table):
             pub[r["tile"]].append(r)
@@ -79,10 +79,11 @@ def main():
                               test_published=rates(test(pub_rows)), test_rebuilt=rates(test(mine_rows)),
                               per_scene_test=per_scene)
         write_csv(out / f"disagreements_{model}.csv", diffs, ["tile", "building", "published", "rebuilt", "p_destroyed", "coverage"]) if diffs else None
-        ok = (not count_bad) and same_geom == n_bld and agreement >= a.min_agreement
+        expected = sum(len(v) for v in pub.values())      # buildings in the published table of this model
+        ok = (not count_bad) and n_bld == expected and same_geom == n_bld and agreement >= a.min_agreement
         ok_all &= ok
         t1, t2 = summary[model]["test_published"], summary[model]["test_rebuilt"]
-        print(f"\n{model}: {n_tiles} tiles, {n_bld} buildings | same gt+area {same_geom / max(n_bld, 1):.4%} | "
+        print(f"\n{model}: {n_tiles} tiles, {n_bld} of {expected} published buildings | same gt+area {same_geom / max(n_bld, 1):.4%} | "
               f"verdict agreement {agreement:.4%} ({len(diffs)} differ) | {'OK' if ok else 'CHECK'}")
         print(f"  test half published: FA {t1['false_alarm_rate']:.3%} recall {t1['recall']:.3f} precision {t1['precision']:.3f}")
         print(f"  test half rebuilt  : FA {t2['false_alarm_rate']:.3%} recall {t2['recall']:.3f} precision {t2['precision']:.3f}")

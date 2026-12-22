@@ -22,11 +22,14 @@ The slow step is step 4. It reads a window of each tile from remote Maxar files.
 
 ## Setup
 
+You need two things: the project at commit 01e56f8, and this kit. Keep them in two separate folders. The kit is in the folder `docs/external_review/reproduction` of this pull request. After a merge, it is in the same place in `main`.
+
 ```bash
 git clone https://github.com/Mehmetalpertugtekin/quake-damage-tr ~/quake-damage-tr
-cd ~/quake-damage-tr && git checkout 01e56f8
+git -C ~/quake-damage-tr checkout 01e56f8
+export KIT=<full path of the folder reproduction>   # for example a copy of this folder
 python3.11 -m venv ~/qd-venv && source ~/qd-venv/bin/activate
-pip install -r requirements.txt && pip install -e .
+pip install -r ~/quake-damage-tr/requirements.txt && pip install -e ~/quake-damage-tr
 ```
 
 For a GPU, replace `onnxruntime` with the GPU build that matches your CUDA version.
@@ -34,8 +37,12 @@ For a GPU, replace `onnxruntime` with the GPU build that matches your CUDA versi
 ## Run
 
 ```bash
-REPO=~/quake-damage-tr WORK=~/quake_work bash run_all.sh
+export REPO=~/quake-damage-tr
+export WORK=~/quake_work
+bash $KIT/run_all.sh
 ```
+
+Use the full path of `run_all.sh`. The script finds the other kit scripts by its own folder.
 
 You can also run the steps of `run_all.sh` one by one. There are eight commands.
 
@@ -49,7 +56,7 @@ With two GPUs, run `rescore_onnx.py` twice. Use `--shard 0/2` and `--shard 1/2`.
 - The verdict agreement. Expect about 99 percent or more.
 - The false alarm rate, recall and precision on the test half. It shows the published value and your value, for the whole test half and for each scene.
 
-Exit status 0 means that all three models pass.
+Exit status 0 means that all three models pass. A missing model, or a missing building, is a failure. A run must compare every published building of every model.
 
 Published test half values: D1 gives 37.7 percent false alarms, recall 0.703 and precision 0.024. D3 draw 0 gives 10.2 percent, 0.593 and 0.069. D4 gives 16.2 percent false alarms and recall 0.537.
 
@@ -60,10 +67,10 @@ If the verdicts differ in all tiles of one scene, look for "scene mismatch" in `
 ## Later experiments
 
 - `phase2_wider_search.py` runs a wider registration search for the tiles at the 32 pixel limit.
-- `phase3_paired_scenes.py` scores the same tile with different post-event images.
+- `phase3_paired_scenes.py` scores the same tile with different post-event images. It needs the list of all candidate scenes. Make it first with `python $REPO/scripts/find_maxar_post.py --top 30 --out $WORK/data/interim/tile_to_maxar_post_top30.csv`. Then pass this file with `--cands`.
 - The folder `train/` has the code for the retraining study.
 
-The retraining study needs PyTorch and the packages in `requirements-train.txt` of the project. Run the commands below from the folder `reproduction/`. The tile package is the folder that `run_all.sh` creates (`$WORK/pkg`).
+The retraining study needs PyTorch and the packages in `requirements-train.txt` of the project. It also needs `pyarrow` and `opencv-python-headless`. Run the commands below from the folder `reproduction/`. The tile package is the folder that `run_all.sh` creates (`$WORK/pkg`).
 
 ```bash
 python train/xbd_prep.py --out ./xbd                                   # about 24 GB of xBD data
@@ -86,3 +93,9 @@ The folder `results/` has the small result tables behind the numbers in the revi
 ## Notes
 
 The retrained models are copies of the recipe in the notebooks. They are not the original checkpoints.
+
+The training scripts load checkpoints with `torch.load` and full unpickling. Load only checkpoints that you trust.
+
+The tables in `results/` and the files `disagreements_*.csv` hold building-level verdicts of research models. Do not use them for decisions about single buildings.
+
+The 600 m buffer in `run_experiments.py loso` uses a flat approximation of distance. It can exclude a few tiles that a UTM distance would keep.

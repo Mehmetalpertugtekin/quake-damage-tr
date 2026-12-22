@@ -2,7 +2,7 @@
 
 The model, losses, augmentation and settings follow notebooks 02 and 04 of the author's repo. Differences, all deliberate:
 class weights for fine-tuning come from the tiles actually used (the notebook used the whole pool), DataLoader workers are
-seeded (the notebook's np.random in workers was not), and the draw seed and the training seed are separate.
+seeded here by hand (new versions of PyTorch also seed NumPy in the workers), and the draw seed and the training seed are separate.
 """
 from __future__ import annotations
 
