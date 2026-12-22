@@ -2,6 +2,7 @@
 building lookup, GeoJSON export and the offline API docs. Skipped when the demo's packages are missing."""
 import importlib.util
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -109,3 +110,12 @@ def test_pages_are_served(client):
         assert f'id="{view}"' in html
     for js in ("app.js", "pages.js", "i18n.js", "i18n_pages.js"):
         assert client.get(f"/static/{js}").status_code == 200
+
+
+def test_page_texts_do_not_replace_map_texts():
+    """i18n_pages.js is merged over i18n.js. A text function defined in both would silently change its
+    arguments (the map tooltip once read "undefined" this way)."""
+    static = Path(__file__).resolve().parents[1] / "demo" / "static"
+    names = [set(re.findall(r"^ +(\w+): \(", (static / f).read_text(encoding="utf-8"), flags=re.M))
+             for f in ("i18n.js", "i18n_pages.js")]
+    assert all(names) and not names[0] & names[1]

@@ -361,11 +361,11 @@ function updatePins() {
 
 function tooltipFor(t) {
   const head = T.tileHead(t.number, num(t.off_nadir, 0), day(t.date));
-  if (mapLayer === "angle") return capCounts && capCounts.get(t.id) ? `${head}<br>${T.capTip(fmt(capCounts.get(t.id)))}` : head;
+  if (mapLayer === "angle") return capCounts && capCounts.get(t.id) ? `${head}<br>${T.capTileTip(fmt(capCounts.get(t.id)))}` : head;
   const c = tileCounts(t);
   if (!c) return `${head}<br>${T.tileNoData}`;
   const who = mapLayer === "reference" ? T.refShort : modelName($("model").value);
-  const cap = capCounts && capCounts.get(t.id) ? `<br>${T.capTip(fmt(capCounts.get(t.id)))}` : "";
+  const cap = capCounts && capCounts.get(t.id) ? `<br>${T.capTileTip(fmt(capCounts.get(t.id)))}` : "";
   return `${head}<br>${T.tileDamage(who, fmt(c[1]), fmt(c[0]))}${cap}`;
 }
 

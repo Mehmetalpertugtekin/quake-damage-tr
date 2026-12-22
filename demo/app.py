@@ -51,7 +51,7 @@ STD = np.array([0.229, 0.224, 0.225], np.float32) * 255
 CLASS_RGB = {1: (46, 158, 143), 2: (233, 162, 59), 3: (210, 55, 60)}      # intact, damaged, destroyed
 BANDS = (("clear", 0, 28), ("mixed", 28, 35), ("oblique", 35, 90))        # off-nadir bands of the analysis
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 env = os.environ.get
 ap = argparse.ArgumentParser(description="Offline building-damage demo (FastAPI + ONNX Runtime, CPU).")
 ap.add_argument("--data", default=env("QD_DATA", str(ROOT / "data" / "kaggle" / "quake-damage-tr-turkey")))
