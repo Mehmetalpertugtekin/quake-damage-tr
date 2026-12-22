@@ -491,7 +491,7 @@ Each finding says what we found and where the README already says something abou
 **Tests and reproducibility**
 - **Number tests.** The number tests are substring matches. Such a test only looks for a short text inside a longer text. For example, we changed the README headline to "27.7% | 9.9 ± 2.5%". The tests still pass. If you edit `summary.csv` or the pinned SHA, the tests also pass.
 - **Numbers without a test.** No test covers the angle table, the AUCs, D4, the rule baseline, the CIs (confidence intervals), 340/501, the capacity numbers or the review numbers. 7 tests cover about 14 numbers. It is above the norm to have any tests of this type.
-- **Mutants.** A mutant is a copy of the code with one deliberate error. A mutant survives when the tests still pass. 12 of 22 demo mutants and 14 of 18 registration mutants survive. The reviewers ran these mutations: a wrong shift sign, a nearest-neighbour warp, a removed coverage check and a flipped tie rule.
+- **Mutants.** A mutant is a copy of the code with one deliberate error. A mutant survives when the tests still pass. 12 of 22 demo mutants and 14 of 18 registration mutants survive. We ran these mutations: a wrong shift sign, a nearest-neighbour warp, a removed coverage check and a flipped tie rule.
 - **API test.** One API test fails when it runs alone. Its result depends on the test order. The full suite of 41 tests passes.
 - **Notebooks.** The training and evaluation notebooks ran on Google Colab with a GPU. The data and the checkpoints are on your Drive. All six notebooks have no stored outputs. This means there is no log of those runs. Four notebooks (02, 04, 05, 06) ship with `QUICK = True`. Cheap fix: run each notebook from start to end once on Colab. Then commit or attach the executed copies together with a `pip freeze`.
 - **Evaluator.** The notebooks and the demo each hold a copy of the evaluator. No experiment uses `src/quakedmg/metrics.py`.
@@ -501,7 +501,7 @@ Each finding says what we found and where the README already says something abou
 - **Number precision.** The saved results come from CUDA fp16, but the demo runs fp32. These are two different number precisions.
 - **Fetch.** The Zenodo URL uses the concept id and gives a 404 error. Hugging Face is unpinned, and the fetch has no retry.
 - **Training requirements.** `requirements-train.txt` says the notebooks printed the versions. The notebooks print only one version.
-- **Docker dependencies.** Docker installs the direct dependencies with pins, but the transitive packages can change. Transitive packages are the packages that the direct dependencies bring in. There are no hashes. At review time, the reviewer saw starlette 1.11.2 and pydantic 2.14.4. The base image is a tag, not a digest.
+- **Docker dependencies.** Docker installs the direct dependencies with pins, but the transitive packages can change. Transitive packages are the packages that the direct dependencies bring in. There are no hashes. At review time, we saw starlette 1.11.2 and pydantic 2.14.4. The base image is a tag, not a digest.
 - **Python version.** `pyproject.toml` declares Python 3.10 or later, but the pinned versions need 3.11.
 - **Matplotlib version.** 13 of 16 figures carry Matplotlib 3.10.9. The pin says 3.11.2.
 
@@ -520,7 +520,7 @@ We judged this area from the code and from local runs. Docker was not available 
 - **OpenAPI.** The OpenAPI description has no schemas.
 - **Map overlays.** The demo draws the overlays into the lat/lon bounding box of the UTM tiles. The corners are 8 m off.
 - **Constructor page.** `#/constructor` gives a blank page.
-- **Vendored libraries.** Vendored libraries are the library copies inside the repository. `leaflet.js` matches upstream 1.9.4. One reviewer found that Swagger UI 5.17.14 matches upstream. The vendored PNG images are pixel-identical to upstream. Swagger bundles DOMPurify 3.1.4, a library that cleans HTML. This version has 25 advisories. The app renders only its own spec.
+- **Vendored libraries.** Vendored libraries are the library copies inside the repository. `leaflet.js` matches upstream 1.9.4. One check found that Swagger UI 5.17.14 matches upstream. The vendored PNG images are pixel-identical to upstream. Swagger bundles DOMPurify 3.1.4, a library that cleans HTML. This version has 25 advisories. The app renders only its own spec.
 - **Back-end basics.** The back-end basics are solid. The code closes path traversal, and tests cover this. The GeoJSON order and rings are exact. Input validation, a non-root container, read-only mounts and minimal CI permissions are all in place. The vote code is identical to the evaluation code.
 
 **Documentation**
@@ -529,7 +529,7 @@ We judged this area from the code and from local runs. Docker was not available 
   - "37,714 buildings with image cover": the README's own definition gives 36,980.
   - "within 10 days": the actual range is 1 to 7.
   - The in-app text "±30 pixels" and the `configs/default.yaml` text "~0 to 20 px": shifts reach 32.5.
-  - "120 km²": the BRIGHT pixel sizes give about 115. This is a reviewer estimate.
+  - "120 km²": the BRIGHT pixel sizes give about 115. This is our estimate.
   - Tile counts: the counts differ (1,113 / 1,114 / 1,105).
   - Destroyed buildings above 28 degrees: 420 against 421. The code threshold is 28.3 degrees or less.
   - `find_maxar_post.py`: this script writes to `data/interim/`, not to `data/raw/`.
@@ -558,10 +558,10 @@ We judged this area from the code and from local runs. Docker was not available 
 This appendix lists the items that we did not reproduce here. Treat them as estimates or suspicions.
 
 - Items that need imagery, rasters or checkpoints:
-  - The ±60 search re-run. Two reviewers reproduced it. We then re-ran it on all 214 affected tiles with your own functions. See F4.
+  - The ±60 search re-run. Two separate checks reproduced it. We then re-ran it on all 214 affected tiles with your own functions. See F4.
   - The synthetic lattice test.
   - The 26 to 29 percent disagreement of "own" tiles.
-  - The 87-of-150 clipped Grad-CAM windows and the R values. Two reviewers recomputed them from the committed CSVs and rasters.
+  - The 87-of-150 clipped Grad-CAM windows and the R values. Two separate checks recomputed them from the committed CSVs and rasters.
   - The smoothing indices.
   - The dose model. It gives about +0.4 for the method and about 8.1 for no-alignment, against 9.2. These are model estimates.
   - The 440 mixed-class components.
@@ -575,7 +575,7 @@ This appendix lists the items that we did not reproduce here. Treat them as esti
 - Items that need a run of the app or of the tests:
   - The XSS, backpressure, cache-race and mutation counts. XSS is script injection in a web page.
   - The Docker behaviour.
-- External facts that the verifier did not fetch again:
+- External facts that the final check did not fetch again:
   - The 135,033 buildings in BRIGHT and the label source.
   - The xBD statistics for GSD and for off-nadir angle. GSD is the ground size of one pixel. The off-nadir angle is the view angle away from vertical.
   - The DOMPurify advisory count. DOMPurify is a library that cleans HTML.
@@ -600,7 +600,7 @@ This appendix lists the items that we did not reproduce here. Treat them as esti
   - Weir et al. 2019, off-nadir building segmentation (1903.12239).
   - ChangeOS (doi 10.1016/j.rse.2021.112636).
   - Bouchard et al. 2022, few-label fine-tuning (doi 10.3390/rs14112532).
-- The literature reviewer also named two more items. The first is 2026 work on xBD transfer to Türkiye-Syria and İslahiye. The second is earlier evidence that snow causes false alarms in the same town.
+- The literature check also named two more items. The first is 2026 work on xBD transfer to Türkiye-Syria and İslahiye. The second is earlier evidence that snow causes false alarms in the same town.
   - We could not verify these identifiers, so we omit them here.
 - Your project adds these things to this literature:
   - Self-registered optical post-event imagery for all BRIGHT Türkiye tiles.
@@ -609,18 +609,18 @@ This appendix lists the items that we did not reproduce here. Treat them as esti
 
 ## Appendix D. Method and coverage
 
-Six reviewers split the repository. Each reviewer reported a list of the files they checked. These are the six parts:
+We split the repository into six parts. For each part, we kept a list of the files that we checked. These are the six parts:
 
 - Data acquisition and registration. This part covers 12 scripts, `registration.py`, three test files and the control-point data.
 - Training and evaluation. This part covers every code cell of notebooks 01 to 06, `src/`, and the split and analysis scripts.
-- Figures and analysis scripts. The reviewer viewed all 16 PNGs against the tables. This part also covers the error gallery, the operational analysis, the ONNX export and the benchmark. ONNX is a file format for trained models.
+- Figures and analysis scripts. We viewed all 16 PNGs against the tables. This part also covers the error gallery, the operational analysis, the ONNX export and the benchmark. ONNX is a file format for trained models.
 - A claim-by-claim audit of all prose and the in-app pages. This part covers about 210 claims, English and Turkish text, QR codes, links and citations.
-- Demo and infrastructure. This part covers all JavaScript, CSS, the Dockerfile and the workflows. The reviewer ran the tests three times. The reviewer also ran mutation tests (tests with deliberate code errors) and a browser XSS check (a check for script injection).
+- Demo and infrastructure. This part covers all JavaScript, CSS, the Dockerfile and the workflows. We ran the tests three times. We also ran mutation tests (tests with deliberate code errors) and a browser XSS check (a check for script injection).
 - External facts and literature.
 
-We also used two earlier passes and an independent audit package. We ran the audit package again from start to end and reproduced all five logs. Before this run, we read its scripts and found them safe.
+We also used two earlier passes and a set of audit scripts and logs from a separate source. We ran these scripts again from start to end and reproduced all five logs. Before this run, we read the scripts and found them safe.
 
-A verifier then derived the numbers in an earlier draft of this document again and corrected the draft. An author's-advocate pass (a pass that takes your side) adjusted the severity levels. It also marked the items that the README already states. We kept the scratch scripts for every recomputation.
+A final check then recomputed the numbers in an earlier draft of this document and corrected the draft. A further pass took your side. It adjusted the severity levels. It also marked the items that the README already states. We kept the scratch scripts for every recomputation.
 
 **Independent rebuild.** A separate run used a rented machine with 2 x RTX 4090 GPUs. It rebuilt the tile package from the public BRIGHT and Maxar sources. For this, it applied the published shifts in `results/split/tiles.csv` to freshly fetched, unshifted crops.
 

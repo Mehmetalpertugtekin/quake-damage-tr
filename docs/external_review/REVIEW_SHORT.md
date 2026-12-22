@@ -13,6 +13,7 @@ Each item tells you three things. It tells you what we found. It tells you if th
 - **D1, D3 and D4.** D1 is trained on xBD only. D3 is D1 fine-tuned on 200 Türkiye tiles. D4 counts xBD minor damage as intact.
 - **Scene and tile.** A scene is one satellite image strip. A tile is one crop of it. The data has 10 scenes and 1,113 tiles.
 - **Seed.** The number that starts the random choices of one training run.
+- **R.** A number from 0 to 1 for the Grad-CAM offsets. A value near 0 means that the offsets have no common direction.
 
 ## What is strong
 
@@ -34,7 +35,7 @@ The coverage check and the rule baseline are fair.
 
 Scene 10300500D9F8CC00 is in the test half only. Its image angle is 43.6 degrees. It has 340 of the 501 destroyed test buildings.
 
-Without this scene, zero-shot recall is 0.53. Fine-tuned recall is 0.26.
+Without this scene, zero-shot recall falls from 0.70 to 0.53. Fine-tuned recall falls from 0.53 to 0.26.
 
 The drop in false alarms does not depend on this scene.
 
@@ -50,7 +51,7 @@ On the Türkiye test half, false alarms were 20 to 33 percent. Recall was 0.49 t
 
 The ranking quality changed much less. Within-scene AUC was 0.67 to 0.73.
 
-Your run gave 37.7 percent false alarms and 0.70 recall. This is 4.8 points above our highest value. It is high, but it can happen.
+Your run gave 37.7 percent false alarms and 0.70 recall. This is 4.8 points above our highest value. It is high, but it can happen. Our models are copies of your recipe. We do not have your checkpoints.
 
 The README does not show this spread.
 
@@ -96,11 +97,11 @@ We ran a wider search of 60 pixels. It changed false alarms by about 2 points in
 
 The README does not show this limit.
 
-### 7. The angle result is true in one sensor, but other factors mix with it
+### 7. The angle result holds inside one sensor, but other factors mix with it
 
 We used the same tiles and the same labels. We changed only the image.
 
-A 29 degree WV02 scene gave 20 percent false alarms. A 40 degree WV02 scene gave 65 percent. A retrained model gave 7 and 28 percent, about half the size.
+A 29 degree WV02 scene gave 20 percent false alarms. A 40 degree WV02 scene gave 65 percent. A retrained model gave 7 percent and 28 percent. The rise is about half as large.
 
 WV03 and GE01 scenes at 6 to 28 degrees stayed at 2 to 4 percent.
 
@@ -158,7 +159,7 @@ Per-tile registration is better than none. Its gain over one shift for each scen
 
 ## How we did this, and the limits
 
-Six reviewers split the repository. We also ran parts of it on a rented GPU machine. We rebuilt the tile package from public data. We scored the released models again. We trained D1 five times and D4 four times. We ran 24 fine-tuning draws on each of two bases. We ran the leave-one-scene-out tests, a resolution test and a test with two images of the same tile.
+We split the repository into six parts and checked each part. We also ran parts of it on a rented GPU machine. We rebuilt the tile package from public data. We scored the released models again. We trained D1 five times and D4 four times. We ran 24 fine-tuning draws on each of two bases. We ran the leave-one-scene-out tests, a resolution test and a test with two images of the same tile.
 
 The retrained models are copies of your recipe. They are not your checkpoints.
 
