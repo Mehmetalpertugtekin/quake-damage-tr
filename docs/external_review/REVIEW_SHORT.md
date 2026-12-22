@@ -105,7 +105,7 @@ A 29 degree WV02 scene gave 20 percent false alarms. A 40 degree WV02 scene gave
 
 WV03 and GE01 scenes at 6 to 28 degrees stayed at 2 to 6 percent on the test tiles.
 
-Sensor, native resolution and town change together. We cannot separate them with ten scenes. WV02 images have 0.6 to 0.9 m native resolution. The tiles use a grid of 0.31 to 0.35 m.
+Sensor, native resolution and town change together. We cannot separate them with ten scenes. WV02 images have 0.6 to 0.9 m native resolution. The tiles use a grid of 0.31 to 0.36 m.
 
 When we resampled the tiles to an xBD pixel size, most of the WV02 excess went away. Recall also fell, from 0.70 to 0.46 or less.
 

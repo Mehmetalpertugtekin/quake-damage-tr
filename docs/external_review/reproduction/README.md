@@ -15,7 +15,7 @@ The scripts import `quakedmg` from a clone of the project. They do not change th
 ## What you need
 
 - Linux or macOS, Python 3.11 and an internet connection.
-- About 12 GB of free disk. The package uses symbolic links, not copies.
+- About 20 GB of free disk. The package uses symbolic links, not copies.
 - A GPU is optional. A CPU needs about 1 second for each tile and model.
 
 The slow step is step 4. It reads a window of each tile from remote Maxar files. You can run it again after a break. It skips the tiles that it already has.
@@ -27,7 +27,7 @@ You need two things: the project at commit 01e56f8, and this kit. Keep them in t
 ```bash
 git clone https://github.com/Mehmetalpertugtekin/quake-damage-tr ~/quake-damage-tr
 git -C ~/quake-damage-tr checkout 01e56f8
-export KIT=<full path of the folder reproduction>   # for example a copy of this folder
+export KIT=$HOME/reproduction   # full path of a copy of the kit folder
 python3.11 -m venv ~/qd-venv && source ~/qd-venv/bin/activate
 pip install -r ~/quake-damage-tr/requirements.txt && pip install -e ~/quake-damage-tr
 ```
@@ -67,7 +67,7 @@ If the verdicts differ in all tiles of one scene, look for "scene mismatch" in `
 ## Later experiments
 
 - `phase2_wider_search.py` runs a wider registration search for the tiles at the 32 pixel limit.
-- `phase3_paired_scenes.py` scores the same tile with different post-event images. It needs the list of all candidate scenes. Make it first with `python $REPO/scripts/find_maxar_post.py --top 30 --out $WORK/data/interim/tile_to_maxar_post_top30.csv`. Then pass this file with `--cands`.
+- `phase3_paired_scenes.py` scores the same tile with different post-event images. It needs the list of all candidate scenes. Make it first from the work folder: `cd $WORK && python $REPO/scripts/find_maxar_post.py --top 30 --out data/interim/tile_to_maxar_post_top30.csv`. Then pass this file with `--cands`.
 - The folder `train/` has the code for the retraining study.
 
 The retraining study needs PyTorch and the packages in `requirements-train.txt` of the project. It also needs `pyarrow` and `opencv-python-headless`. Run the commands below from the folder `reproduction/`. The tile package is the folder that `run_all.sh` creates (`$WORK/pkg`).
@@ -84,7 +84,7 @@ python train/resolution_control.py --pkg $WORK/pkg --models ~/quake-damage-tr/mo
 
 Use `python train/run_experiments.py --help` for the other options.
 
-The scripts find each other by the folder where they are. They read the project results from the `results` folder of the clone. Set the variable `QD_REPO_RESULTS` if your clone is elsewhere.
+The scripts find each other by the folder where they are. They read the project results from the folder in the variable `QD_REPO_RESULTS`. Set it to `$REPO/results` before you start them, and start them from `$KIT`.
 
 ## Result tables
 

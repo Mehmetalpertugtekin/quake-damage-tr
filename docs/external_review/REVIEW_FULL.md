@@ -19,7 +19,7 @@
 - **Draw.** One random choice of the tiles for fine-tuning.
 - **Leave-one-scene-out.** We hold one scene out. We fine-tune on tiles of the other scenes. We score only the held-out scene.
 - **Registration.** The step that shifts the post-event image so that it matches the pre-event image.
-- **Native resolution.** The pixel size of the sensor. The tiles use a 0.31 m grid. Some sensors have a coarser native pixel.
+- **Native resolution.** The pixel size of the sensor. The tiles use a grid of 0.31 to 0.36 m. Some sensors have a coarser native pixel.
 - **WV02, WV03 and GE01.** The names of three satellite sensors in the data.
 - **R.** A number from 0 to 1 for the Grad-CAM offsets. A value near 0 means that the offsets have no common direction. A value near 1 means that they point the same way.
 - **Grad-CAM.** A method that shows where the model looks.
@@ -76,7 +76,7 @@ We retrained the zero-shot model five times with your recipe. The xBD test score
 
 Your 37.7 percent is 4.8 points above the highest of our five runs. It is about 2 standard deviations (SD) above their mean. This is high, but it is still plausible for five runs.
 
-The swing between identical runs is 13 points of false alarms and 0.23 of recall. This swing is larger than the recall change from fine-tuning in your README, which is 0.17. It is also larger than the registration gain in your README. It is more than half of the gap between D1 and D4 in your README, which is 21.5 points.
+The swing between runs that differ only in the seed is 13 points of false alarms and 0.23 of recall. This swing is larger than the recall change from fine-tuning in your README, which is 0.17. It is also larger than the registration gain in your README. It is more than half of the gap between D1 and D4 in your README, which is 21.5 points.
 
 We fine-tuned two of the retrained bases. These two have the lowest zero-shot false alarms. On these two bases, fine-tuning cuts false alarms by about 2.3 to 2.4 times without lowering recall. This is also true on scenes that the fine-tuning never saw. The leave-one-scene-out runs show this, and the result repeats on both bases. There is one important exception, the 43.6 degree scene.
 
@@ -92,7 +92,7 @@ Each finding says what we found and where the README already says something abou
 - Fine-tuned false alarms fall in all 7 test scenes for all 3 draws. This includes the unseen 43.6 degree scene, where they fall from 66.9 percent to 19.9 percent on average over the three draws. The released model is draw 0. It falls from 66.9 to 29.9 percent. So the false-alarm direction is robust.
 - Fine-tuned recall by angle bin is 0.32, 0.20 and 0.64. Zero-shot recall in the same bins is 0.46, 0.50 and 0.79. The angle table in the model card shows false alarms only.
 - The demo itself flags some tiles as reliable. These tiles hold 139 destroyed buildings. On these tiles, recall is 0.25 fine-tuned against 0.49 zero-shot. 72 percent of destroyed buildings are in tiles that the demo flags as unreliable.
-- Consider the statement "The first 500 buildings hold 141 destroyed against 18 zero-shot". 433 of the 500 buildings and 123 of the 141 destroyed buildings are in the 43.6 degree scene. 449 of the zero-shot first 500 come from the snowy 44.2 degree scene. This scene has 14 destroyed buildings. Without this snow scene, the zero-shot first 500 hold 51 destroyed buildings. Without both scenes, the zero-shot first 500 hold 31 destroyed buildings, against 52 for the fine-tuned model.
+- Consider the statement that "the first 500 hold 141 destroyed buildings with the fine-tuned model (draw 0), against 18 zero-shot". 433 of the 500 buildings and 123 of the 141 destroyed buildings are in the 43.6 degree scene. 449 of the zero-shot first 500 come from the snowy 44.2 degree scene. This scene has 14 destroyed buildings. Without this snow scene, the zero-shot first 500 hold 51 destroyed buildings. Without both scenes, the zero-shot first 500 hold 31 destroyed buildings, against 52 for the fine-tuned model.
 - We measure within-scene ranking with the AUC of destroyed buildings against intact buildings. We leave out damaged buildings. We use the six test scenes with at least 10 destroyed buildings. Each line below gives the zero-shot value first and the fine-tuned value second. Weighted by destroyed count, the within-scene AUC is 0.67 zero-shot and 0.84 fine-tuned.
   - In the 6.0 degree scene, AUC goes from 0.908 to 0.891.
   - In the 23.1 degree scene, AUC goes from 0.925 to 0.845.
@@ -120,7 +120,7 @@ Each finding says what we found and where the README already says something abou
 
 ### F3. The split is at block level, not acquisition level, and README L21 says more than the data show. (Medium priority)
 - The split has 21 blocks. 9 are test blocks and 12 are pool blocks. The split uses one seed.
-- Three of the seven test scenes also have pool tiles. These scenes are `E222`, `E29F` and `8327`. They hold 137 of 580 test tiles. So the improvement in the snow scene is partly adaptation inside the scene, not transfer. False alarms there go from 82 percent to 5 percent.
+- Three of the seven test scenes also have pool tiles. These scenes are `E222`, `E29F` and `8327`. They hold 137 of 580 test tiles. So the improvement in the snow scene is partly adaptation inside the scene, not transfer. For draw 0, false alarms there go from 82 percent to 5 percent.
 - The other four test scenes hold 466 of the 501 destroyed buildings. They are test-only. So the fine-tuned results there are genuine transfer.
 - Depending on the draw, 24 to 31 test tile centres lie within 600 m of fine-tuning tiles. 40 test tiles touch a pool tile of the same scene.
 - README L21 says "no test building's neighbourhood was seen". Your comment in notebook 03 already has the correct wording: "except at block borders". Use it in README L21.
@@ -194,7 +194,7 @@ Each finding says what we found and where the README already says something abou
   - Pool tiles (zero-shot, never seen in training) show three cases. From 34.1 to 40.2 degrees, false alarms rise from 29.2 to 57.7 percent. From 30.8 to 40.5 degrees, they rise from 39.6 to 66.7 percent. From 34.0 to 41.5 degrees, they rise from 14.6 to 72.1 percent.
   - The fine-tuned draw-0 model shows the same direction (179 test tiles: from 0.6 to 19.3 percent). D4 shows it too.
   - Two scenes at nearly the same angle can still differ by about 10 points on the same tiles. One case is the change from 30.8 to 31.8 degrees. There, false alarms go from 42.7 to 32.4 percent. So date, snow and other scene properties also matter.
-  - The İslahiye scenes are WV03 and GE01 at 6.1, 23.1 and 28.5 degrees. Within these scenes, false alarms stay between 1.8 and 6.4 percent on the same tiles. The intervals for the change mostly include 0.
+  - The İslahiye scenes are WV03 and GE01 at 6.1, 23.1 and 28.5 degrees. Within these scenes, false alarms stay between 1.8 and 6.4 percent on the same test tiles. The intervals for the change mostly include 0.
   - So the paired result shows the angle effect directly within WV02 between about 30 and 41 degrees. The effect is absent within the non-WV02 scenes up to 28.5 degrees.
   - The comparison of WV02 against WV03 and GE01 at the same angle is still mixed with other factors. The reason is that no tile has scenes of both sensor families. Each town has scenes of one family only. Also, the scenes with low false alarms are all in one town.
   - The alternative scenes at 40 to 41 degrees are from 8 February. The other scenes are from 11 to 13 February. So the date differs as well.
@@ -222,7 +222,7 @@ Each finding says what we found and where the README already says something abou
 - The method uses no satellite azimuth (the compass direction of the satellite view). The Rayleigh p-values treat buildings in 10 tiles as independent.
 - Readers cannot check this result themselves. The reason is that it needs two PyTorch checkpoints that you did not publish. This is a normal choice. You released the models in the ONNX file format.
 - Release the `.pt` files, or say which checks readers can repeat without them.
-- *What the README already says:* README L90, "supporting evidence from one scene per angle, not proof". That covers sample size, but not the sampling or the clipping.
+- *What the README already says:* README L90, "Supporting evidence from one scene per angle, not proof". That covers sample size, but not the sampling or the clipping.
 - *Cost:* low to withdraw or relabel as exploratory. Medium to redo. A redo needs a random sample stratified by reference class, symmetric windows, a geometric null model and the azimuth.
 
 ### F7. The fine-tuning protocol has no validation set. The released model is draw 0, which has the highest false alarms of the three draws. (Medium priority)
@@ -235,9 +235,9 @@ Each finding says what we found and where the README already says something abou
 - These 333 tiles can serve as a validation set.
 - The three draws overlap (72, 65 and 71 tiles pairwise, and 20 in all three). The draw seed is also the training seed.
 - False alarms are 10.2, 4.9 and 5.1 percent by draw. The draws hold 355, 265 and 196 destroyed buildings. At k = 10 they hold 8, 35 and 1 (recall 0.18, 0.37 and 0.01).
-- This is a correction after the retraining study. An earlier version of this review said that draw-to-draw variation mostly follows the number of destroyed buildings in the draw. It gave a rank correlation of 0.97 across your nine full runs. That figure mixed k = 10, 50 and 200, and the value of k causes it. With 12 draws at k = 200 on the retrained base, the link is weak. The rank correlation between destroyed pixels in the draw and test recall is only +0.10 (random draws) and +0.17 (stratified draws). Draw-to-draw variation is still large (F8).
+- The number of destroyed buildings in a draw does not explain the draw-to-draw variation. With 12 draws at k = 200 on the retrained base, the rank correlation between destroyed pixels in the draw and test recall is only +0.10 (random draws) and +0.17 (stratified draws). Draw-to-draw variation is still large (F8).
 - Draw 0 has the highest false alarm rate of the three draws. You use it for calibration, capacity, review, Grad-CAM, the demo and the released ONNX file. But the release notes quote the three-draw mean (6.7 percent).
-- For the text "Fewer than 1 in 10 destroyed calls correct", the precision is 0.069, 0.109 and 0.114 by draw.
+- For the text "fewer than 1 in 10 *destroyed* calls is correct", the precision is 0.069, 0.109 and 0.114 by draw.
 - A related point is in the calibration analysis. The false alarm target for the pool-fitted threshold comes from the fine-tuned model. It is the false alarm rate of that model on the test half (10.2 percent). The README says that the best-case row uses a threshold chosen on the test half. The pool row has no such note.
 - Pool-chosen results at that target are 3.3 percent false alarms with recall 0.106. At the pool max-F1 cutoff they are 10.4 percent false alarms and recall 0.283. The fine-tuned model gives 10.2 percent and 0.593.
 - *What the README already says:* n = 3 (README L41) and "draw 0" (L66, L81, MODEL_CARD L12).
@@ -326,7 +326,7 @@ Each finding says what we found and where the README already says something abou
 - **Resolution control.** We used the released models on the test half, with no retraining.
   - We resampled the tiles to a coarser pixel size before inference. Scale 0.625 gives about 0.5 m. Scale 0.5 gives about 0.63 m. We resized the probabilities back to 1024 px.
   - The zero-shot false alarms of D1 go from 37.3 to 14.2 to 8.8 percent. Recall goes from 0.70 to 0.46 to 0.36.
-  - The effect is limited to the WV02 scenes. These scenes have a native resolution of 0.6 to 0.9 m. The tiles show them upsampled to the 0.31 m grid.
+  - The effect is limited to the WV02 scenes. These scenes have a native resolution of 0.6 to 0.9 m. The tiles show them upsampled to a grid of 0.31 to 0.36 m.
   - The 43.6 degrees scene goes from 66.6 to 23.8 to 11.0 percent. The 29.0 degrees scene goes from 19.3 to 2.4 percent.
   - The WV03 and GE01 scenes change very little. They have 2.1 to 3.5 percent false alarms before resampling and 2.2 to 3.8 percent after.
   - Part of this is a shifted operating point. Part of it is real.
@@ -351,7 +351,7 @@ Each finding says what we found and where the README already says something abou
   - With the statistics from each scene's own images, the second seed gives 21.4 percent false alarms. Recall is 0.42 and AUC is 0.689.
   - So this adaptation moves the operating point and lowers recall. It does not improve ranking. AUC falls by 0.10 on seed 42 and by 0.02 on seed 43.
   - "Local image statistics" alone do not explain what fine-tuning does.
-- *Interpretation.* WV02 imagery has a native resolution of 0.6 to 0.9 m. The tiles show it upsampled to a 0.31 m grid.
+- *Interpretation.* WV02 imagery has a native resolution of 0.6 to 0.9 m. The tiles show it upsampled to a grid of 0.31 to 0.36 m.
   - To a model trained on xBD (delivered at 0.45 to 0.50 m), this imagery looks unlike the training data.
   - This agrees with a resolution and sensor mismatch (F5).
   - The resampling is also a cheap preprocessing step that needs no labels. We suggest that you report it.
@@ -366,7 +366,7 @@ Each finding says what we found and where the README already says something abou
   - Over four seeds, retrained D4 gives false alarms of 37.3, 28.7, 44.1 and 32.4 percent (mean 35.6 percent). Its recall is 0.75, 0.71, 0.66 and 0.70.
   - The D4 mean is 9.6 points above the D1 mean.
   - We used an exact permutation test on the mean difference, with 5 against 4 values. It gives p = 0.04 one-sided and 0.07 two-sided. It treats all nine runs as exchangeable.
-  - The four shared seeds allow a paired comparison. D4 minus D1 is +17.0, +7.4, +20.1 and -0.5 points. A sign-flip test on these four differences gives p = 0.25 two-sided.
+  - The four shared seeds allow a paired comparison. D4 minus D1 is +17.0, +7.4, +20.1 and −0.5 points. A sign-flip test on these four differences gives p = 0.25 two-sided.
   - This is weak evidence that D4 is higher. It gives no evidence that D4 is lower.
   - Your released D4 re-scored at 15.8 percent, so your number is confirmed. Our four retrained copies gave 29 to 44 percent. Four runs cannot show that your number is wrong.
   - In the 43.6 degrees scene, retrained D4 gives 59 to 67 percent false alarms. Retrained D1 gives 29 to 67 percent.
@@ -397,7 +397,7 @@ Each finding says what we found and where the README already says something abou
   - The damage points come from Copernicus EMS, UNOSAT and FEMA by visual interpretation.
   - It is not verified which scenes and dates were used for Türkiye.
   - The label "destroyed" includes "no longer present". So a demolition after 13 February can have the label destroyed on a 7 to 13 February image.
-  - The README says "BRIGHT labels light damage as intact". We read the BRIGHT paper differently. We did not check the source again. Please check it.
+  - The README says "BRIGHT labels light damage". We read the BRIGHT paper differently. We did not check the source again. Please check it.
   - In BRIGHT, damaged includes cracks and missing roof members. This is the same as xBD minor.
   - BRIGHT changed only the "possibly damaged" source labels to intact.
   - So D4 is an empirical ablation. It is not the BRIGHT convention.
@@ -414,7 +414,7 @@ Each finding says what we found and where the README already says something abou
   - The smoothing control uses a (0.5, 0.5) shift.
   - Its smoothing index is 0.75. The index is 0.55 for no alignment and 0.50 for the scene median.
   - The two runs use different validity masks. 377 of 580 tiles changed intact counts.
-  - The claim "1.7 points better than one shift per scene" is an upper bound.
+  - The README says our alignment has "1.7 points fewer false alarms" than one shift per scene. This is an upper bound.
   - README L54 to 58 states the confound and the raw run.
   - Neighbour consensus adds nothing in the committed own-only control. The change is +0.12 points [-0.02, 0.27].
   - The in-app slide "Alignment lowers false alarms" plots the raw run.
@@ -527,7 +527,7 @@ We judged this area from the code and from local runs. Docker was not available 
 
 **Documentation**
 - **Statements that are not correct or are out of date.**
-  - "angle groups hold 1 to 4 scenes": the test half has 2/3/2.
+  - The README says that the angle groups hold 1 to 4 scenes each. The test half has 2, 3 and 2.
   - "37,714 buildings with image cover": the README's own definition gives 36,980.
   - The in-app text "±30 pixels" and the `configs/default.yaml` text "~0 to 20 px": shifts reach 32.5.
   - "120 km²": the BRIGHT pixel sizes give about 115. This is our estimate.
